@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
@@ -403,7 +404,7 @@ async def test_manual_reports_and_notifications_can_be_filtered(ops_client: Asyn
     assert await found(area_id=site["lobby"]) == {first}
     assert await found(floor_id=site["ground"]) == {first}
     assert await found(building_id=site["block"]) == {first, second}
-    today = now.date().isoformat()
+    today = now.astimezone(ZoneInfo("Asia/Karachi")).date().isoformat()  # filters use the campus's own days
     assert await found(date_from=today) == {first}
     assert await found(date_to=(now - timedelta(days=2)).date().isoformat()) == {second}
     bad = await client.get(

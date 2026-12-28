@@ -33,6 +33,8 @@ from tests.integration.test_alerts import site  # noqa: F401  (a fixture, used b
 from tests.integration.test_ownership_and_deletion import count, one, ucp  # noqa: F401
 
 CV_DIR = Path(__file__).resolve().parents[3] / "cv_inference"
+# Windows cannot open sockets without SYSTEMROOT.
+WINDOWS_ENV = {"SYSTEMROOT": os.environ["SYSTEMROOT"]} if "SYSTEMROOT" in os.environ else {}
 
 
 def _free_port() -> int:
@@ -99,6 +101,7 @@ def _run(
 ) -> tuple[int, dict[str, Any]]:
     env = {
         "PATH": os.environ.get("PATH", ""),
+        **WINDOWS_ENV,
         "CV_API_BASE_URL": api,
         "CV_DETECTION_INGEST_TOKEN": token,
         "CV_SAMPLE_FPS": "5",
@@ -221,6 +224,7 @@ async def test_the_real_person_detector_runs_end_to_end_without_raising_alerts(
 ) -> None:
     env = {
         "PATH": os.environ.get("PATH", ""),
+        **WINDOWS_ENV,
         "CV_API_BASE_URL": live_api,
         "CV_DETECTION_INGEST_TOKEN": DETECTION_TOKEN,
         "CV_SAMPLE_FPS": "5",

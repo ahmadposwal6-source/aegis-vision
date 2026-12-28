@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 
 import httpx
@@ -78,8 +79,9 @@ async def test_dev_outbox_writes_a_private_file_and_says_it_was_not_emailed(tmp_
     [file] = list(outbox.iterdir())
     content = file.read_text()
     assert "To: maryam@example.com" in content and "123456" in content and "NOT emailed" in content
-    assert stat.S_IMODE(file.stat().st_mode) == 0o600
-    assert stat.S_IMODE(outbox.stat().st_mode) == 0o700
+    if os.name == "posix":  # Windows has no such permission bits
+        assert stat.S_IMODE(file.stat().st_mode) == 0o600
+        assert stat.S_IMODE(outbox.stat().st_mode) == 0o700
     assert sender.delivery_channel == "DEV_OUTBOX"
 
 
