@@ -5,7 +5,7 @@ The 108 user stories of the product backlog (final report, Sections 3.2.1 to 3.2
 - **Sprint 1 and 2 tasks** are the assignments recorded in the report (Sections 4.4.2 and 4.5.2).
 - **Story owners** are a proposed split: whole epics, following those assignments and each member's model work where possible, balanced by story points. The report does not name an owner per story.
 - An owner is responsible for the story from here on. This is not a record of who wrote the existing code; the Git history is.
-- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code.
+- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code. "Done" means built and tested after that review.
 
 ## Summary
 
@@ -164,8 +164,8 @@ Main code: [`backend/services/cv_inference/src/detectors/human_detector.py`](../
 
 | ID | User story | Priority | Points | Status |
 |---|---|---|---|---|
-| F-1 | As a Supervisor, I can see persons detected in a camera's video, with the camera and time of each detection, so that I can check who was present in an area and when. | High | 13 | In Progress |
-| F-1.2 | As a Supervisor, I can filter detections by camera and time range, so that I can review a specific period. | Medium | 3 | Pending |
+| F-1 | As a Supervisor, I can see persons detected in a camera's video, with the camera and time of each detection, so that I can check who was present in an area and when. | High | 13 | Done |
+| F-1.2 | As a Supervisor, I can filter detections by camera and time range, so that I can review a specific period. | Medium | 3 | Done |
 | F-1.3 | As a Supervisor, I can see detection boxes and confidence scores drawn on the frames of a camera, so that I can see what the AI detected. | Medium | 5 | Pending |
 | F-1.4 | As a Supervisor, I can see a summary of active AI detections by type on the dashboard, so that I know what the AI is currently finding. | Medium | 3 | Pending |
 
