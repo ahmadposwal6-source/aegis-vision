@@ -7,6 +7,7 @@ import { formatDateTime, formatLocationPath } from "../../../lib/format";
 import { aiConfig, SHORT_LABELS, type ModuleKey, type Overlay, type OverlayDetection } from "../../ai-config/api";
 import type { Alert } from "../../alerts";
 import { live } from "../api";
+import { extendTrails, type Trails } from "../trails";
 import { statusHint } from "../labels";
 import type { MonitoredCamera } from "../types";
 import { CameraIdLabel } from "../../cameras/components/CameraIdLabel";
@@ -23,7 +24,8 @@ type Connection = "connecting" | "live" | "error";
  * Alert badges come from the camera's **open alerts** (weapon, fight / violence, restricted area). With
  * `showOverlay`, the vision worker's newest detections are drawn on the picture (boxes, track IDs,
  * confidence, capture time) and the modules it reports running are listed; when the worker publishes
- * nothing recent, the tile says so instead of drawing old boxes (D-024, Live items 16–22).
+ * nothing recent, the tile says so instead of drawing old boxes (D-024, Live items 16–22). A line behind each tracked
+ * person shows where that person moved while the tile was open (user story F-2).
  *
  * Known / Unknown recognition (D-030): a recognised member's box shows only the Member ID ("ID: 12"), anyone else
  * "UNKNOWN"; the tile shows the camera's live `Known: X | Unknown: Y` counter and, with `recognition`, a switch for
@@ -81,7 +83,7 @@ export function LiveTile({
     };
   }, [item.camera.id, interval]);
 
-  const overlay = useOverlay(item.camera.id, showOverlay && connection === "live", Math.max(interval, 1000));
+  const { overlay, trails } = useOverlay(item.camera.id, showOverlay && connection === "live", Math.max(interval, 1000));
   const c = item.camera;
   const where = c.location ? formatLocationPath(c.location.building_name, c.location.floor_name, c.location.area_name) : "No location";
   const types = [...new Set(alerts.map((a) => a.alert_type))];
@@ -95,7 +97,7 @@ export function LiveTile({
         {url && connection === "live" ? (
           <>
             <img src={url} alt={`Live view of ${c.display_name}`} />
-            {showOverlay && overlay && <DetectionLayer overlay={overlay} />}
+            {showOverlay && overlay && <DetectionLayer overlay={overlay} trails={trails} />}
           </>
         ) : (
           <div className="live-placeholder" role="status">
@@ -139,10 +141,13 @@ export function LiveTile({
   );
 }
 
-/** Polls the camera's newest AI overlay while enabled; null when there is none or it cannot be read. */
-function useOverlay(cameraId: string, enabled: boolean, interval: number): Overlay | null {
+/** Polls the camera's newest AI overlay while enabled (null when there is none or it cannot be read) and keeps the
+ * recent path of each tracked person. */
+function useOverlay(cameraId: string, enabled: boolean, interval: number): { overlay: Overlay | null; trails: Trails } {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [trails, setTrails] = useState<Trails>(new Map());
   useEffect(() => {
+    setTrails(new Map());
     if (!enabled) {
       setOverlay(null);
       return;
@@ -152,7 +157,9 @@ function useOverlay(cameraId: string, enabled: boolean, interval: number): Overl
     async function tick() {
       try {
         const next = await aiConfig.overlay(cameraId);
-        if (active) setOverlay(next);
+        if (!active) return;
+        setOverlay(next);
+        setTrails((previous) => extendTrails(previous, next));
       } catch {
         if (active) setOverlay(null);
       } finally {
@@ -165,7 +172,7 @@ function useOverlay(cameraId: string, enabled: boolean, interval: number): Overl
       window.clearTimeout(timer);
     };
   }, [cameraId, enabled, interval]);
-  return overlay;
+  return { overlay, trails };
 }
 
 const THREAT_TEXT: Record<string, string> = { weapon_detection: "Weapon in view", fight_detection: "Fight in view" };
@@ -186,13 +193,25 @@ export function detectionText(d: OverlayDetection): string {
 }
 
 /** Boxes drawn in the frame's own coordinates; `meet` scaling matches the picture's object-fit: contain. */
-export function DetectionLayer({ overlay }: { overlay: Overlay }) {
+export function DetectionLayer({ overlay, trails }: { overlay: Overlay; trails?: Trails }) {
   if (overlay.stale || overlay.detections.length === 0) return null;
   const w = overlay.frame_width ?? 1600;
   const h = overlay.frame_height ?? 900;
   const font = Math.max(10, h * 0.03);
   return (
     <svg className="detection-layer" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${overlay.detections.length} AI detection${overlay.detections.length === 1 ? "" : "s"}`}>
+      {overlay.detections.map((d) => {
+        const points = d.track_id === null ? undefined : trails?.get(d.track_id)?.points;
+        if (!points || points.length < 2) return null;
+        return (
+          <polyline
+            key={`trail-${d.track_id}`}
+            className="detection-trail"
+            points={points.map(([x, y]) => `${x * w},${y * h}`).join(" ")}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+      })}
       {overlay.detections.map((d, n) => {
         const [x1, y1, x2, y2] = d.box;
         const text = detectionText(d);

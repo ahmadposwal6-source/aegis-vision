@@ -498,6 +498,7 @@ td.break { @apply whitespace-normal min-w-48; overflow-wrap: anywhere; }
 /* --- Live AI overlay (decision D-024): boxes in the frame's coordinates, each with a text label --- */
 .detection-layer { @apply absolute inset-0 w-full h-full pointer-events-none; }
 .detection rect { fill: none; stroke-width: 2; stroke: #4cc2ff; }
+.detection-trail { fill: none; stroke: #4cc2ff; stroke-width: 2; stroke-linejoin: round; opacity: 0.8; }
 .detection text { font-weight: 600; paint-order: stroke; stroke: rgb(0 0 0 / 0.75); stroke-width: 3px; fill: #ffffff; }
 .detection.is-weapon rect { stroke: #ff4d4f; }
 .detection.is-fight rect { stroke: #ffb020; }
