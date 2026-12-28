@@ -5,7 +5,7 @@ The 108 user stories of the product backlog (final report, Sections 3.2.1 to 3.2
 - **Sprint 1 and 2 tasks** are the assignments recorded in the report (Sections 4.4.2 and 4.5.2).
 - **Story owners** are a proposed split: whole epics, following those assignments and each member's model work where possible, balanced by story points. The report does not name an owner per story.
 - An owner is responsible for the story from here on. This is not a record of who wrote the existing code; the Git history is.
-- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code.
+- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code. "Done" means built and tested after that review.
 
 ## Summary
 
@@ -175,9 +175,9 @@ Main code: [`backend/services/cv_inference/src/tracking/single_tracker.py`](../b
 
 | ID | User story | Priority | Points | Status |
 |---|---|---|---|---|
-| F-2 | As a Supervisor, I can follow a tracked person within one camera's view on the live view, so that I can see where the person moved. | High | 8 | Pending |
-| F-2.2 | As a Supervisor, I can review the path of a track after an event, so that I can see the movement before an alert. | Medium | 3 | Pending |
-| F-2.3 | As a Supervisor, I can open the tracks linked to an alert, so that I can see which tracked persons were in view when the alert was created. | Medium | 3 | Pending |
+| F-2 | As a Supervisor, I can follow a tracked person within one camera's view on the live view, so that I can see where the person moved. | High | 8 | Done |
+| F-2.2 | As a Supervisor, I can review the path of a track after an event, so that I can see the movement before an alert. | Medium | 3 | Done |
+| F-2.3 | As a Supervisor, I can open the tracks linked to an alert, so that I can see which tracked persons were in view when the alert was created. | Medium | 3 | Done |
 
 ### F-6 Restricted-Area Face Recognition
 
