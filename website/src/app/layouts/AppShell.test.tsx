@@ -19,7 +19,7 @@ describe("AppShell", () => {
     ]);
     expect(navGroupsFor("SUPERVISOR").map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ["Operations", ["Dashboard", "Alerts", "Incidents", "AI Investigation", "Manual Reports", "Notifications"]],
-      ["Video & Evidence", ["Live Cameras", "Recordings", "Evidence Vault", "Person Search"]],
+      ["Video & Evidence", ["Live Cameras", "Recordings", "Evidence Vault", "Detected People", "Person Search"]],
       ["Site & Infrastructure", ["Buildings & Locations", "Cameras", "AI Configuration"]],
       ["Staff", ["Staff Management"]],
       ["People", ["Restricted-Area Access"]], // the Personnel Directory is Admin-only since D-030

@@ -38,9 +38,10 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 
@@ -395,6 +396,90 @@ class OverlayWriter:
         }
         _atomic_write(path, json.dumps(body).encode("utf-8"))
         self.written += 1
+
+
+class TrackHistoryRecorder:
+    """``TrackObserver``: sends where each confirmed person track was to ``POST /internal/person-tracks`` (user stories
+    F-1, F-2), at most one position per track and ``point_seconds``, in batches. Only while human detection is allowed.
+    Delivery is best effort: a batch that cannot be sent is dropped and counted, so video is never held up for long."""
+
+    def __init__(
+        self,
+        client: httpx.Client,
+        token: str,
+        watcher: AiConfigWatcher,
+        *,
+        point_seconds: float = 1.0,
+        flush_seconds: float = 5.0,
+        max_points: int = 500,
+    ) -> None:
+        self._client = client
+        self._token = token
+        self._watcher = watcher
+        self._point_seconds = point_seconds
+        self._flush_seconds = flush_seconds
+        self._max_points = max_points
+        self._run_id = uuid4()
+        self._camera_id: UUID | None = None
+        self._points: list[dict[str, Any]] = []
+        self._oldest: datetime | None = None
+        self._last_point: dict[int, datetime] = {}
+        self.sent = 0
+        self.dropped = 0
+
+    def observe(self, frame: Frame, tracks: Sequence[Track]) -> None:
+        self._camera_id = frame.camera_id
+        if self._watcher.allows("human_detection"):
+            height, width = frame.image.shape[:2]
+            for track in tracks:
+                if track.track_id is None or not track.confirmed or track.detection.label.lower() not in PERSON_LABELS:
+                    continue
+                last = self._last_point.get(track.track_id)
+                if last is not None and (frame.timestamp - last).total_seconds() < self._point_seconds:
+                    continue
+                box = track.detection.box
+                x1, x2 = (round(min(1.0, max(0.0, v / width)), 4) for v in (box.x1, box.x2))
+                y1, y2 = (round(min(1.0, max(0.0, v / height)), 4) for v in (box.y1, box.y2))
+                if x2 <= x1 or y2 <= y1:
+                    continue  # entirely outside the picture
+                self._last_point[track.track_id] = frame.timestamp
+                self._oldest = self._oldest or frame.timestamp
+                self._points.append(
+                    {
+                        "track_id": track.track_id,
+                        "seen_at": frame.timestamp.isoformat(),
+                        "x1": x1,
+                        "y1": y1,
+                        "x2": x2,
+                        "y2": y2,
+                        "confidence": round(track.detection.confidence, 4),
+                    }
+                )
+        waited = (frame.timestamp - self._oldest).total_seconds() if self._oldest is not None else 0.0
+        if waited >= self._flush_seconds or len(self._points) >= self._max_points:
+            self.flush()
+
+    def flush(self) -> None:
+        points, self._points, self._oldest = self._points, [], None
+        # Forget tracks that ended long ago, so a worker that runs for weeks does not grow.
+        if points and len(self._last_point) > 10_000:
+            self._last_point = dict(sorted(self._last_point.items(), key=lambda item: item[1])[-1_000:])
+        for start in range(0, len(points), self._max_points):
+            batch = points[start : start + self._max_points]
+            body = {"camera_id": str(self._camera_id), "run_id": str(self._run_id), "points": batch}
+            try:
+                response = self._client.post(
+                    "/api/v1/internal/person-tracks", json=body, headers={"X-Service-Token": self._token}
+                )
+            except httpx.HTTPError as error:
+                self.dropped += len(batch)
+                logger.warning("person tracks not delivered: %s", type(error).__name__)
+                continue
+            if response.status_code == 201:
+                self.sent += len(batch)
+            else:
+                self.dropped += len(batch)
+                logger.warning("person tracks refused: %s", response.status_code)
 
 
 class HttpObservationSink:

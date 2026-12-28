@@ -69,6 +69,7 @@ from src.runtime import (
     GatedDetector,
     HttpObservationSink,
     OverlayWriter,
+    TrackHistoryRecorder,
     module_of,
 )
 from src.tracking.single_tracker import ByteTracker, IouTracker, PersonOnlyTracker, Tracker
@@ -357,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         return 64
     observers: list[TrackObserver] = []
     reid: ReIdTrackObserver | None = None
+    history: TrackHistoryRecorder | None = None
     recognizer: MemberRecognizer | None = None
     try:
         models = build_detector(args.detector, settings, args.script)
@@ -371,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
             # Report only what this worker loaded (a module allowed but without its model is not running).
             watcher.available = modules_loaded(models, reid=reid is not None, recognition=recognizer is not None)
             watcher.report()
+            history = TrackHistoryRecorder(watcher.client, settings.service_token.get_secret_value(), watcher)
+            observers.append(history)
         if args.storage_root is not None and watcher is not None:
             observers.append(OverlayWriter(args.storage_root, watcher, identities=recognizer))
         source: FrameSource
@@ -453,6 +457,8 @@ def main(argv: list[str] | None = None) -> int:
             source, detector, tracker, rules, sink, observers=observers, annotator=recognizer, snapshots=snapshots
         ).run()
     finally:
+        if history is not None:
+            history.flush()
         sink.close()
         detector.close()
         if reid is not None:
@@ -465,6 +471,8 @@ def main(argv: list[str] | None = None) -> int:
     output = report.as_dict()
     if snapshots is not None:
         output["snapshots"] = {"saved": snapshots.saved, "discarded": snapshots.discarded, "failed": snapshots.failed}
+    if history is not None:
+        output["person_tracks"] = {"positions_sent": history.sent, "positions_dropped": history.dropped}
     if reid is not None:
         output["reid"] = {
             "tracks_seen": reid.stats.tracks_seen,

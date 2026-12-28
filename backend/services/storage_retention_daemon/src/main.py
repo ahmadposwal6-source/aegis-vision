@@ -74,6 +74,10 @@ class CoreApi:
         rows and their crops)."""
         return int(self._call("POST", "/internal/reid/purge-expired").json()["deleted"])
 
+    def purge_person_tracks(self) -> int:
+        """Person detection history past its campus's recording retention (user story F-1)."""
+        return int(self._call("POST", "/internal/person-tracks/purge-expired").json()["deleted"])
+
     def purge_chat_sessions(self) -> int:
         """AI chatbot sessions inactive for longer than the API's AI_CHAT_RETENTION_DAYS (decision D-027)."""
         return int(self._call("POST", "/internal/assistant/purge-expired").json()["deleted"])
@@ -102,6 +106,10 @@ def run_once(settings: RetentionSettings, api: CoreApi, *, purge_snapshots: bool
     except CoreApiError as error:
         report.errors.append(f"Re-ID observations: {error}")
     try:
+        report.person_tracks_removed = api.purge_person_tracks()
+    except CoreApiError as error:
+        report.errors.append(f"Person tracks: {error}")
+    try:
         report.chat_sessions_removed = api.purge_chat_sessions()
     except CoreApiError as error:
         report.errors.append(f"AI chat sessions: {error}")
@@ -121,11 +129,11 @@ def run_once(settings: RetentionSettings, api: CoreApi, *, purge_snapshots: bool
     sizes = tier_sizes(settings.storage_root)
     log.info(
         "disk %.1f%% used (%s); deleted %d expired files (%d missing, %d refused), purged %d rows, "
-        "spool -%d, dirs -%d, Re-ID observations -%d, chat sessions -%d, staging snapshots -%d; tiers: %s; "
+        "spool -%d, dirs -%d, Re-ID observations -%d, person tracks -%d, chat sessions -%d, staging snapshots -%d; tiers: %s; "
         "errors: %d",
         usage.percent_used, level, report.deleted_files, report.missing_files, report.refused_paths,
         report.purged_rows, report.spool_removed, report.empty_dirs_removed, report.reid_observations_removed,
-        report.chat_sessions_removed, report.alert_snapshots_expired,
+        report.person_tracks_removed, report.chat_sessions_removed, report.alert_snapshots_expired,
         ", ".join(f"{k}={v >> 20} MiB" for k, v in sizes.items()), len(report.errors),
     )  # fmt: skip
     for problem in report.errors:

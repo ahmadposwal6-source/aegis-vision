@@ -26,6 +26,7 @@ from src.presentation.api.v1 import (
     organization_settings_router,
     password_reset_router,
     person_search_router,
+    person_track_router,
     personnel_import_router,
     personnel_router,
     platform_admin_router,
@@ -89,6 +90,8 @@ api_router.include_router(ai_config_router.internal_router)
 api_router.include_router(organization_settings_router.router)
 api_router.include_router(person_search_router.router)
 api_router.include_router(person_search_router.internal_router)
+api_router.include_router(person_track_router.router)
+api_router.include_router(person_track_router.internal_router)
 api_router.include_router(profile_router.router)
 api_router.include_router(user_records_router.router)
 api_router.include_router(user_records_router.staff_router)

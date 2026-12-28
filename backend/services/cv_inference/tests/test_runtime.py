@@ -3,7 +3,8 @@ and is reported back, live overlays are written for the Live page, Re-ID observa
 
 import base64
 import json
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from src.runtime import (
     GatedDetector,
     HttpObservationSink,
     OverlayWriter,
+    TrackHistoryRecorder,
     module_of,
 )
 from src.schemas import Frame, ModelInfo, Track
@@ -129,3 +131,37 @@ def test_reid_observations_go_to_person_search() -> None:
     assert len(body["embedding"]) == 512 and base64.b64decode(body["crop_jpeg_base64"]) == b"\xff\xd8jpeg"
     assert (sink.sent, sink.refused) == (1, 1)
     assert "embedding" not in observation.as_dict()  # never written to JSONL files
+
+
+def test_person_tracks_are_sent_in_batches_at_most_once_a_second() -> None:
+    """User stories F-1, F-2: confirmed person tracks only, and nothing while human detection is off."""
+    responses: dict[str, object] = {"config": config(["human_detection"])}
+    watcher = watcher_for(responses, [])
+    watcher.refresh(force=True)
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/internal/person-tracks" and request.headers["X-Service-Token"] == TOKEN
+        sent.append(json.loads(request.content))
+        return httpx.Response(201, json={"recorded": 1})
+
+    client = httpx.Client(base_url="http://core-api", transport=httpx.MockTransport(handler))
+    recorder = TrackHistoryRecorder(client, TOKEN, watcher, flush_seconds=2)
+    first = a_frame(watcher.camera_id)
+    tracks = [
+        Track(7, det("person", 0.9, box(20, 10, 40, 50)), 3, 0, watcher.camera_id, True),
+        Track(8, det("person", 0.9, box(20, 10, 40, 50)), 1, 0, watcher.camera_id, False),  # not confirmed yet
+        Track(None, det("knife", 0.9, box(20, 10, 40, 50)), 1, 0, watcher.camera_id, True),
+    ]
+    for tenths in range(0, 21, 5):  # 0.0 to 2.0 seconds
+        recorder.observe(replace(first, timestamp=first.timestamp + timedelta(seconds=tenths / 10)), tracks)
+    assert len(sent) == 1 and recorder.sent == 3 and recorder.dropped == 0
+    points = sent[0]["points"]
+    assert isinstance(points, list) and [p["track_id"] for p in points] == [7, 7, 7]
+    assert [points[0][k] for k in ("x1", "y1", "x2", "y2")] == [0.1, 0.1, 0.3, 0.6]
+
+    responses["config"] = config([])
+    watcher.refresh(force=True)
+    recorder.observe(replace(first, timestamp=first.timestamp + timedelta(seconds=60)), tracks)
+    recorder.flush()
+    assert len(sent) == 1

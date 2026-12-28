@@ -7,6 +7,7 @@ import { campusRequestRoutes } from "../features/campus-requests/routes";
 import { dashboardRoutes } from "../features/dashboard/routes";
 import { incidentRoutes } from "../features/incidents/routes";
 import { personSearchRoutes } from "../features/person-search/routes";
+import { personTrackRoutes } from "../features/person-tracks/routes";
 import { userRecordRoutes } from "../features/user-records/routes";
 import { alertRoutes } from "../features/alerts/routes";
 import { cameraRoutes } from "../features/cameras/routes";
@@ -38,6 +39,7 @@ export const APP_ROUTES: AppRoute[] = [
   // Decision D-024.
   ...incidentRoutes,
   ...personSearchRoutes,
+  ...personTrackRoutes,
   ...aiConfigRoutes,
   ...userRecordRoutes,
   ...analyticsRoutes,

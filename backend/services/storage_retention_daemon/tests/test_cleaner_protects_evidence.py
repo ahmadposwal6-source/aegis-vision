@@ -175,6 +175,9 @@ class FakeApi(FakeIndex):
             raise CoreApiError("Core API answered 503.")
         return 3
 
+    def purge_person_tracks(self) -> int:
+        return 4
+
     def report_disk(self, total: int, used: int, free: int) -> dict[str, object]:
         return {"level": "OK"}
 
@@ -186,6 +189,7 @@ def test_each_run_also_purges_expired_reid_observations(tmp_path: Path) -> None:
     settings = RetentionSettings(storage_root=tmp_path, service_token="t")  # type: ignore[arg-type]
     report = run_once(settings, FakeApi())  # type: ignore[arg-type]
     assert report.reid_observations_removed == 3 and report.errors == []
+    assert report.person_tracks_removed == 4  # user story F-1: expires with the recordings too
     failed = run_once(settings, FakeApi(reid_error=True))  # type: ignore[arg-type]
     assert failed.reid_observations_removed == 0 and any("Re-ID" in e for e in failed.errors)
 
