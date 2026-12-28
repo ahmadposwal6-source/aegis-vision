@@ -6,10 +6,12 @@ import type {
   AssistantSessionDetail,
   AssistantStatus,
   MessageFeedback,
+  PolicyDocument,
+  Proposal,
 } from "./types";
 
-/** Every /api/v1/assistant route the web app uses (decision D-027). Read-only: nothing here changes a record, except
- * the owner's own thumbs on an answer (decision D-032). */
+/** Every /api/v1/assistant route the web app uses (decision D-027). The assistant changes nothing by itself: a
+ * proposed action runs only when its owner approves it (user story F-10.2). */
 export const assistantApi = {
   status: () => api<AssistantStatus>("/assistant/status"),
   sessions: () => api<AssistantSession[]>("/assistant/sessions"),
@@ -21,6 +23,18 @@ export const assistantApi = {
     api<AssistantExchange>(`/assistant/sessions/${id}/messages`, { json: { content } }),
   investigate: (incidentId: string) =>
     api<AssistantExchange>(`/assistant/incidents/${incidentId}/investigate`, { method: "POST" }),
+  approve: (proposalId: string, note: string | null) =>
+    api<Proposal>(`/assistant/proposals/${proposalId}/approve`, { json: { note } }),
+  reject: (proposalId: string) => api<Proposal>(`/assistant/proposals/${proposalId}/reject`, { method: "POST" }),
+  policies: () => api<PolicyDocument[]>("/assistant/policies"),
+  /** Admins only. */
+  addPolicy: (title: string, file: File) => {
+    const form = new FormData();
+    form.append("title", title);
+    form.append("file", file);
+    return api<PolicyDocument>("/assistant/policies", { form });
+  },
+  removePolicy: (id: string) => api<void>(`/assistant/policies/${id}`, { method: "DELETE" }),
   /** D-032: thumbs up / down on an own answer; null clears it. */
   feedback: (messageId: string, feedback: MessageFeedback | null) =>
     api<AssistantMessage>(`/assistant/messages/${messageId}/feedback`, { method: "PATCH", json: { feedback } }),
@@ -44,6 +58,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   EVIDENCE: "Evidence",
   MANUAL_REPORT: "Manual report",
   LOCATION: "Place",
+  POLICY: "Policy",
 };
 
 export function providerText(provider: string | null, model: string | null): string {

@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui";
 import { assistantApi } from "../api";
 import type { AssistantExchange } from "../types";
 import { MessageView } from "./AnswerCard";
+import { ProposalCard } from "./ProposalCard";
 
 /** "Investigate with AI" on Incident Detail (Org Admin / Supervisor page 6 items 9–12; decision D-027): one click
  * builds the case's full timeline, related events within ±30 minutes nearby and the missing-evidence / footage-gap
@@ -51,6 +52,7 @@ export function InvestigatePanel({ incidentId, reference }: { incidentId: string
           <ol className="plain ai-thread">
             <MessageView message={result.assistant_message} />
           </ol>
+          {result.proposal && <ProposalCard key={result.proposal.id} proposal={result.proposal} />}
           <Link className="btn btn-secondary btn-md" to={`/assistant?session=${result.session.id}`} data-testid="continue-chat">
             <MessagesSquare className="icon" aria-hidden="true" /> Continue in the AI chat
           </Link>

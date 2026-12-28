@@ -8,9 +8,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, field_validator, model_serializer
 from typing_extensions import TypedDict  # pydantic needs this one on Python 3.11
 
+from src.infrastructure.database.repositories.assistant_policy_repository import PolicyDocument, ProposalRow
 from src.infrastructure.database.repositories.assistant_repository import MessageRow, SessionRow
 
-EntityType = Literal["ALERT", "INCIDENT", "CAMERA", "EVIDENCE", "MANUAL_REPORT", "LOCATION"]
+EntityType = Literal["ALERT", "INCIDENT", "CAMERA", "EVIDENCE", "MANUAL_REPORT", "LOCATION", "POLICY"]
 Provider = Literal["deterministic", "ollama", "openai_compatible"]
 
 
@@ -133,14 +134,70 @@ class AssistantSessionResponse(_Out):
         )
 
 
+class ProposalResponse(_Out):
+    """An action the assistant prepared (user story F-10.2); nothing happens until its owner approves it."""
+
+    id: UUID
+    incident_id: UUID
+    incident_reference: str
+    action: Literal["ADD_NOTE", "CHANGE_STATUS"]
+    note: str | None
+    to_status: str | None
+    status: Literal["PENDING", "APPROVED", "REJECTED", "REPLACED"]
+    created_at: datetime
+    decided_at: datetime | None
+
+    @classmethod
+    def of(cls, p: ProposalRow) -> "ProposalResponse":
+        return cls(
+            id=p.id,
+            incident_id=p.incident_id,
+            incident_reference=p.incident_reference,
+            action=p.action,  # type: ignore[arg-type]
+            note=p.note,
+            to_status=p.to_status,
+            status=p.status,  # type: ignore[arg-type]
+            created_at=p.created_at,
+            decided_at=p.decided_at,
+        )
+
+
+class ApproveProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=2000, description="CHANGE_STATUS: needed to close or reopen a case")
+
+
+class PolicyDocumentResponse(_Out):
+    id: UUID
+    title: str
+    file_name: str
+    page_count: int
+    uploaded_by_name: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, d: PolicyDocument) -> "PolicyDocumentResponse":
+        return cls(
+            id=d.id,
+            title=d.title,
+            file_name=d.file_name,
+            page_count=d.page_count,
+            uploaded_by_name=d.uploaded_by_name,
+            created_at=d.created_at,
+        )
+
+
 class AssistantSessionDetailResponse(AssistantSessionResponse):
     messages: list[AssistantMessageResponse]
+    proposals: list[ProposalResponse]
 
 
 class AssistantExchangeResponse(_Out):
     session: AssistantSessionResponse
     user_message: AssistantMessageResponse
     assistant_message: AssistantMessageResponse
+    proposal: ProposalResponse | None = None
 
 
 class CapabilityResponse(_Out):

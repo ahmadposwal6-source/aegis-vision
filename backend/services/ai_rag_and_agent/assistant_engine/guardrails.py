@@ -67,8 +67,9 @@ READ_ONLY_TEXT = (
     "that change on the alert or case page. I can help you look into the records first."
 )
 NO_UPLOADS_TEXT = (
-    "I don't take file uploads (no SOP or PDF documents). I answer only from this campus's operational records: "
-    "alerts, cases, manual reports, cameras, locations, Guard responses, evidence and audit records."
+    "I don't take file uploads in the chat. An Admin adds approved manuals and policies on the Policy documents page; "
+    "then ask me what they say. I also answer from this campus's records: alerts, cases, manual reports, cameras, "
+    "locations, Guard responses, evidence and audit records."
 )
 
 

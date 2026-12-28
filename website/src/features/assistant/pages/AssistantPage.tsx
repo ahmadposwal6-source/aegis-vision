@@ -1,6 +1,6 @@
-import { Bot, FolderOpen, MessageSquarePlus, PanelLeft, Send, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { BookOpenText, Bot, FolderOpen, MessageSquarePlus, PanelLeft, Send, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button, ErrorState, LoadingState, PageHeader, useToast } from "../../../components/ui";
 import { useAsync } from "../../../hooks/useAsync";
@@ -8,7 +8,8 @@ import { useConfirm } from "../../../hooks/useConfirm";
 import { formatDateTime } from "../../../lib/format";
 import { assistantApi, STARTER_PROMPTS } from "../api";
 import { MessageView } from "../components/AnswerCard";
-import type { AssistantMessage, AssistantSession, AssistantStatus } from "../types";
+import { ProposalCard } from "../components/ProposalCard";
+import type { AssistantMessage, AssistantSession, AssistantStatus, Proposal } from "../types";
 
 function ProviderBadge({ status }: { status: AssistantStatus | undefined }) {
   if (!status) return null;
@@ -26,8 +27,8 @@ function ProviderBadge({ status }: { status: AssistantStatus | undefined }) {
 }
 
 /** AI Investigation & Security Analytics Chatbot (Org Admin page 19, Supervisor page 15; decision D-027).
- * Read-only: answers come from this campus's records through permission-checked queries; nothing is changed and
- * nothing can be uploaded. */
+ * Answers come from this campus's records and approved policy documents. It changes nothing by itself: an action it
+ * prepares runs only when the user approves it (user story F-10.2). */
 export function AssistantPage() {
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
@@ -36,6 +37,7 @@ export function AssistantPage() {
   const status = useAsync(() => assistantApi.status(), []);
   const sessions = useAsync(() => assistantApi.sessions(), []);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
   const [threadError, setThreadError] = useState<unknown>(null);
   const [draft, setDraft] = useState("");
@@ -49,12 +51,16 @@ export function AssistantPage() {
     setThreadError(null);
     if (!id) {
       setMessages([]);
+      setProposals([]);
       return;
     }
     setLoadingThread(true);
     assistantApi
       .get(id)
-      .then((detail) => setMessages(detail.messages))
+      .then((detail) => {
+        setMessages(detail.messages);
+        setProposals(detail.proposals ?? []);
+      })
       .catch((e: unknown) => setThreadError(e))
       .finally(() => setLoadingThread(false));
   }, []);
@@ -79,6 +85,12 @@ export function AssistantPage() {
       }
       const exchange = await assistantApi.send(id, text);
       setMessages((list) => [...list, exchange.user_message, exchange.assistant_message]);
+      const added = exchange.proposal;
+      if (added) {
+        // The server replaced a waiting proposal of the same kind for the same case.
+        const replaced = (p: Proposal) => p.status === "PENDING" && p.incident_id === added.incident_id && p.action === added.action;
+        setProposals((list) => [...list.filter((p) => !replaced(p)), added]);
+      }
       if (id !== sessionId) setParams({ session: id }, { replace: true });
       reloadSessions();
     } catch (e) {
@@ -124,6 +136,7 @@ export function AssistantPage() {
   function newChat() {
     setParams({}, { replace: true });
     setMessages([]);
+    setProposals([]);
     setSendError(null);
     setShowChats(false);
   }
@@ -135,10 +148,13 @@ export function AssistantPage() {
     <section className="ai-page">
       <PageHeader
         title="AI Investigation Chatbot"
-        description="Ask about alerts, cases, places, cameras, Guard responses, manual reports and evidence. Read-only: it never changes anything and takes no uploads."
+        description="Ask about alerts, cases, places, cameras, Guard responses, manual reports and evidence, or what your policy documents say. It never changes anything unless you approve it."
         actions={
           <>
             <ProviderBadge status={status.data} />
+            <Link className="btn btn-secondary btn-md" to="/assistant/policies">
+              <BookOpenText className="icon" aria-hidden="true" /> Policy documents
+            </Link>
             <Button variant="secondary" icon={MessageSquarePlus} onClick={newChat}>
               New chat
             </Button>
@@ -260,6 +276,8 @@ export function AssistantPage() {
               )}
             </ol>
           )}
+          {!threadError && !loadingThread &&
+            proposals.filter((p) => p.status !== "REPLACED").map((p) => <ProposalCard key={p.id} proposal={p} />)}
           <div ref={end} />
           {sendError && (
             <p className="notice error" role="alert" data-testid="send-error">

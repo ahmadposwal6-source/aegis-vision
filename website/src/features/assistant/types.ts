@@ -1,7 +1,7 @@
 /** AI Investigation & Security Analytics Chatbot contract (decision D-027). Field names are the Core API's
  * (backend/services/core_api/src/application/dtos/assistant_dto.py). */
 
-export type EntityType = "ALERT" | "INCIDENT" | "CAMERA" | "EVIDENCE" | "MANUAL_REPORT" | "LOCATION";
+export type EntityType = "ALERT" | "INCIDENT" | "CAMERA" | "EVIDENCE" | "MANUAL_REPORT" | "LOCATION" | "POLICY";
 export type Provider = "deterministic" | "ollama" | "openai_compatible";
 export type ToolOutcome = "OK" | "EMPTY" | "DENIED" | "ERROR";
 
@@ -67,9 +67,34 @@ export interface AssistantSession {
 
 export interface AssistantSessionDetail extends AssistantSession {
   messages: AssistantMessage[];
+  proposals?: Proposal[];
+}
+
+/** An action the assistant prepared (user story F-10.2). Nothing happens until its owner approves it. */
+export interface Proposal {
+  id: string;
+  incident_id: string;
+  incident_reference: string;
+  action: "ADD_NOTE" | "CHANGE_STATUS";
+  note: string | null;
+  to_status: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "REPLACED";
+  created_at: string;
+  decided_at: string | null;
+}
+
+/** An approved manual or policy the assistant quotes from (user story F-10.3). */
+export interface PolicyDocument {
+  id: string;
+  title: string;
+  file_name: string;
+  page_count: number;
+  uploaded_by_name: string;
+  created_at: string;
 }
 
 export interface AssistantExchange {
+  proposal?: Proposal | null;
   session: AssistantSession;
   user_message: AssistantMessage;
   assistant_message: AssistantMessage;
