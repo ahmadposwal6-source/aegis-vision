@@ -3,9 +3,10 @@
 import io
 
 import pytest
+from assistant_engine.types import bounded_output
 from pypdf import PdfWriter
 
-from src.application.services.assistant_actions import ProposedAction, case_number, proposal_for
+from src.application.services.assistant_actions import ProposedAction, alert_advice, case_number, proposal_for
 from src.application.services.policy_text import PASSAGE_CHARACTERS, is_policy_question, read_document, search_words
 from src.domain.exceptions.domain_errors import ValidationFailed
 
@@ -61,3 +62,20 @@ def test_only_a_clear_change_to_one_case_is_proposed() -> None:
     )
     assert proposal_for("Dismiss or resolve INC-4") is None and proposal_for("Assign INC-4 to Ali") is None
     assert case_number("Close INC-000004") == 4 and case_number("Close INC-4 and INC-5") is None
+
+
+def test_alert_advice_follows_the_recorded_facts() -> None:
+    quiet = {"alert_response": {"need_more": 0, "acknowledged": 0}, "alert_evidence": {"footage_gaps": [], "evidence_items": 0}}
+    advice = " ".join(alert_advice("NEW", linked=False, outputs=quiet))
+    assert "nobody has acknowledged" in advice and "save the clip" in advice and "open a case" in advice
+    busy = {"alert_response": {"need_more": 1, "acknowledged": 2}, "alert_evidence": {"footage_gaps": ["NO_RECORDING"]}}
+    advice = " ".join(alert_advice("RESPONDING", linked=True, outputs=busy))
+    assert "asked for more Guards" in advice and "Check the camera" in advice and "open a case" not in advice
+    assert alert_advice("RESOLVED", linked=True, outputs={}) == ["No further step is suggested by the records."]
+    assert not any("acknowledged" in a for a in alert_advice("NEW", linked=True, outputs={}))  # the stage failed
+
+
+def test_a_long_tool_output_is_cut() -> None:
+    assert bounded_output({"n": 1}) == {"n": 1}
+    cut = bounded_output({"text": "x" * 50_000})
+    assert cut["truncated"] is True and len(cut["text"]) == 20_000

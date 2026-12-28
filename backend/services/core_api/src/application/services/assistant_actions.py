@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 CASE_REFERENCE = re.compile(r"\bINC-0*(\d{1,9})\b", re.IGNORECASE)
 _NOTE = re.compile(r"\b(?:add|write)\s+(?:a\s+)?note\b[^:]*:\s*(?P<text>\S.*)", re.IGNORECASE | re.DOTALL)
@@ -39,3 +40,26 @@ def proposal_for(request: str) -> ProposedAction | None:
         return ProposedAction("ADD_NOTE", note=note["text"].strip()[:MAX_NOTE])
     found = {status for pattern, status in _STATUS_WORDS if pattern.search(request)}
     return ProposedAction("CHANGE_STATUS", to_status=found.pop()) if len(found) == 1 else None
+
+
+def alert_advice(status: str, *, linked: bool, outputs: dict[str, dict[str, Any]]) -> list[str]:
+    """Next steps for an investigated alert, each from a recorded fact. A stage that failed gives no advice."""
+    advice: list[str] = []
+    is_open = status not in ("RESOLVED", "DISMISSED")
+    response = outputs.get("alert_response")
+    if response is not None and is_open:
+        if response["need_more"]:
+            advice.append("Escalate the alert: a Guard asked for more Guards.")
+        elif not response["acknowledged"]:
+            advice.append("Escalate the alert or call a Guard: nobody has acknowledged it yet.")
+    evidence = outputs.get("alert_evidence")
+    if evidence is not None:
+        if evidence["footage_gaps"]:
+            advice.append("Check the camera: footage around the detection is missing or incomplete.")
+        elif not evidence["evidence_items"]:
+            advice.append("Review the footage and save the clip as evidence before it expires.")
+    if not linked and is_open:
+        advice.append("If the event is real, open a case from this alert.")
+    if is_open:
+        advice.append("Confirm the event or mark it as a false alarm after a person has checked it.")
+    return advice or ["No further step is suggested by the records."]

@@ -7,16 +7,25 @@ under the caller's Row-Level Security, and writes the answer from what the tools
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
 Role = Literal["ADMIN", "SUPERVISOR"]
-EntityType = Literal["ALERT", "INCIDENT", "CAMERA", "EVIDENCE", "MANUAL_REPORT", "LOCATION"]
+EntityType = Literal["ALERT", "INCIDENT", "CAMERA", "EVIDENCE", "MANUAL_REPORT", "LOCATION", "POLICY"]
 Outcome = Literal["OK", "EMPTY", "DENIED", "ERROR"]
 LocationLevel = Literal["BUILDING", "FLOOR", "AREA"]
 
-ENTITY_TYPES: tuple[EntityType, ...] = ("ALERT", "INCIDENT", "CAMERA", "EVIDENCE", "MANUAL_REPORT", "LOCATION")
+ENTITY_TYPES: tuple[EntityType, ...] = (
+    "ALERT",
+    "INCIDENT",
+    "CAMERA",
+    "EVIDENCE",
+    "MANUAL_REPORT",
+    "LOCATION",
+    "POLICY",
+)
 
 
 def route_for(entity_type: EntityType, entity_id: str) -> str:
@@ -24,6 +33,7 @@ def route_for(entity_type: EntityType, entity_id: str) -> str:
     return {
         "ALERT": f"/alerts/{entity_id}",
         "INCIDENT": f"/incidents/{entity_id}",
+        "POLICY": "/assistant/policies",
         "CAMERA": f"/cameras?camera={entity_id}",
         "EVIDENCE": f"/evidence/{entity_id}",
         "MANUAL_REPORT": f"/manual-reports/{entity_id}",
@@ -96,6 +106,18 @@ class ToolCall:
         return {"name": self.name, "arguments": self.arguments}
 
 
+MAX_OUTPUT_CHARACTERS = 20_000
+
+
+def bounded_output(data: dict[str, Any]) -> dict[str, Any]:
+    """``data`` as plain JSON; a very long output is cut and marked as such."""
+    written = json.dumps(data, default=str, ensure_ascii=False)
+    if len(written) <= MAX_OUTPUT_CHARACTERS:
+        plain: dict[str, Any] = json.loads(written)
+        return plain
+    return {"truncated": True, "text": written[:MAX_OUTPUT_CHARACTERS]}
+
+
 @dataclass(slots=True)
 class ToolResult:
     """What one read-only tool returned. ``data`` holds only figures and labels computed by SQL."""
@@ -110,13 +132,15 @@ class ToolResult:
     error: str | None = None
 
     def summary(self) -> dict[str, Any]:
-        """For ``tool_calls`` in the stored message and the "Tools & queries used" drawer (no raw rows)."""
+        """For ``tool_calls`` in the stored message and the "Tools & queries used" drawer. ``output`` is what the tool
+        gave the assistant: the same figures and labels the answer is built from (user story F-10.5)."""
         return {
             "tool": self.name,
             "arguments": self.arguments,
             "outcome": self.outcome,
             "rows": self.rows,
             "latency_ms": round(self.latency_ms, 1),
+            "output": bounded_output(self.data),
             **({"error": self.error} if self.error else {}),
         }
 

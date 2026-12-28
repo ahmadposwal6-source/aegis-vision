@@ -9,6 +9,7 @@ import { useAsync } from "../../../hooks/useAsync";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { formatDateTime } from "../../../lib/format";
 import { useLiveRefresh } from "../../../realtime/RealtimeProvider";
+import { InvestigatePanel } from "../../assistant/components/InvestigatePanel";
 import { CallControls } from "../../calls/components/CallViews";
 import { alerts } from "../api";
 import { AlertChat } from "../components/AlertChat";
@@ -253,6 +254,7 @@ export function AlertDetailPage() {
         />
       </section>
       {staff && <CallControls target={{ scope: "ALERT", id: a.id }} closed={closed} />}
+      {staff && <InvestigatePanel alertId={a.id} />}
       <AlertChat alertId={a.id} closed={closed} />
       {escalating && (
         <EscalateDialog

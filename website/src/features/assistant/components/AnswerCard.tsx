@@ -6,6 +6,8 @@ import { formatDateTime } from "../../../lib/format";
 import { assistantApi, ENTITY_LABEL, providerText } from "../api";
 import type { AssistantMessage, Block, MessageFeedback } from "../types";
 
+const STAGE_TEXT = { DONE: "Done", NOTHING_FOUND: "Nothing found", FAILED: "Failed", WAITING: "Waiting for you" };
+
 function BlockView({ block }: { block: Block }) {
   if (block.type === "notice") {
     return (
@@ -42,6 +44,24 @@ function BlockView({ block }: { block: Block }) {
             </li>
           ))}
         </ul>
+      </figure>
+    );
+  }
+  if (block.type === "stages") {
+    return (
+      <figure className="ai-timeline">
+        <figcaption>{block.title}</figcaption>
+        <ol className="plain">
+          {block.items.map((item, index) => (
+            <li key={item.title}>
+              <span className="ai-timeline-label">
+                {index + 1}. {item.title}
+              </span>{" "}
+              <span className="badge tone-normal">{STAGE_TEXT[item.status]}</span>
+              <span className="muted small"> {item.summary}</span>
+            </li>
+          ))}
+        </ol>
       </figure>
     );
   }
@@ -204,7 +224,14 @@ export function MessageView({ message, safetyNote }: { message: AssistantMessage
               {message.tool_calls.map((t, i) => (
                 <li key={`${t.tool}-${i}`}>
                   <code>{t.tool}</code> · {t.outcome.toLowerCase()} · {t.rows} rows · {Math.round(t.latency_ms)} ms
+                  <p className="muted small m-0">Input</p>
                   <pre className="ai-args">{JSON.stringify(t.arguments, null, 2)}</pre>
+                  {(t.output || t.error) && (
+                    <>
+                      <p className="muted small m-0">Output</p>
+                      <pre className="ai-args">{t.error ?? JSON.stringify(t.output, null, 2)}</pre>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

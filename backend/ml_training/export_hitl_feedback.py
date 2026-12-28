@@ -280,7 +280,8 @@ def chatbot_records(
             continue
         if not row.get("question"):
             continue
-        tool_calls = _json(row.get("tool_calls")) or []
+        # What a tool returned (records of the campus) never leaves in a training file.
+        tool_calls = [{k: v for k, v in c.items() if k != "output"} for c in _json(row.get("tool_calls")) or []]
         record = {
             "question": row["question"],
             "answer": row.get("content") or "",

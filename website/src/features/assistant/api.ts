@@ -23,6 +23,8 @@ export const assistantApi = {
     api<AssistantExchange>(`/assistant/sessions/${id}/messages`, { json: { content } }),
   investigate: (incidentId: string) =>
     api<AssistantExchange>(`/assistant/incidents/${incidentId}/investigate`, { method: "POST" }),
+  /** Guided investigation of one alert, stage by stage (user story F-10.4). */
+  investigateAlert: (alertId: string) => api<AssistantExchange>(`/assistant/alerts/${alertId}/investigate`, { method: "POST" }),
   approve: (proposalId: string, note: string | null) =>
     api<Proposal>(`/assistant/proposals/${proposalId}/approve`, { json: { note } }),
   reject: (proposalId: string) => api<Proposal>(`/assistant/proposals/${proposalId}/reject`, { method: "POST" }),

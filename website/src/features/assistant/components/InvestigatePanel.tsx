@@ -10,8 +10,9 @@ import { ProposalCard } from "./ProposalCard";
 
 /** "Investigate with AI" on Incident Detail (Org Admin / Supervisor page 6 items 9–12; decision D-027): one click
  * builds the case's full timeline, related events within ±30 minutes nearby and the missing-evidence / footage-gap
- * check, read-only, in a case chat the user can continue on the AI Investigation page. */
-export function InvestigatePanel({ incidentId, reference }: { incidentId: string; reference: string }) {
+ * check, read-only, in a case chat the user can continue on the AI Investigation page. On Alert Detail it runs the
+ * guided investigation of that alert and shows each stage (user story F-10.4). */
+export function InvestigatePanel(props: { incidentId: string; reference: string } | { alertId: string }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AssistantExchange | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export function InvestigatePanel({ incidentId, reference }: { incidentId: string
     setBusy(true);
     setError(null);
     try {
-      setResult(await assistantApi.investigate(incidentId));
+      setResult(await ("alertId" in props ? assistantApi.investigateAlert(props.alertId) : assistantApi.investigate(props.incidentId)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -38,8 +39,9 @@ export function InvestigatePanel({ incidentId, reference }: { incidentId: string
       </div>
       {!result && !error && (
         <p className="muted small m-0">
-          Builds {reference}'s timeline, finds related alerts, manual reports and Re-ID observations within ±30 minutes
-          nearby, and checks for missing footage or evidence. Read-only; it never names a culprit.
+          {"alertId" in props
+            ? "Goes through the alert stage by stage: the response, related events, footage and evidence, your policy documents, and recommended next steps. It changes nothing without your approval."
+            : `Builds ${props.reference}'s timeline, finds related alerts, manual reports and Re-ID observations within ±30 minutes nearby, and checks for missing footage or evidence. Read-only; it never names a culprit.`}
         </p>
       )}
       {error && (

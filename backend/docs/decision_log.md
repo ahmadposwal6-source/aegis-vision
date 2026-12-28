@@ -1463,3 +1463,20 @@ every change is tested on CPU with synthetic data and generated ONNX graphs. The
 
 **Status: built & tested (migration 0038, 2026-12-08).** The live Neon database still needs `alembic upgrade head`
 (0037 + 0038). Tests and counts: see `implementation_log.md`.
+
+## D-033 — Assistant actions with approval, policy documents and guided alert investigation (2026-12-29) — BUILT & TESTED (migration 0041)
+
+Replaces the parts of D-027 that excluded actions, uploads and policy documents, because the user stories F-10.2 to
+F-10.5 ask for them. The rest of D-027 stands.
+
+1. **Actions (F-10.2).** The assistant can propose two changes to a case: add a note, or change its status. Only the
+   owner of the chat can approve. The change runs through the normal case rules as that person, in one transaction with
+   the decision, so it happens once or not at all. Proposals, approvals and rejections are audited.
+2. **Policy documents (F-10.3).** Admins add and remove PDF, `.txt` and `.md` files. Only the text is kept. Answers are
+   quotes with the title and page, found with PostgreSQL full-text search; scanned PDFs without text are refused.
+3. **Guided investigation (F-10.4).** Five read-only stages (alert, response, related events, footage and evidence,
+   policy) and a recommendation built from fixed rules. A failed stage is shown as failed.
+4. **Tool input and output (F-10.5).** Stored with each answer, at most 20,000 characters per tool, and shown to the
+   owner of the chat. The offline training export leaves the output out.
+
+**To review:** no language model takes part in 1 to 3. A search finds words, not meanings.

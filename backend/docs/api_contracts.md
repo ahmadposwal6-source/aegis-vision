@@ -365,7 +365,8 @@ routes `website/src/features/calls/api.ts` (`callsApi.active|start|mine|get|join
 
 ## AI Investigation & Security Analytics Chatbot (decision D-027, migration 0032)
 
-Added on 2026-11-19. Read-only: no route here changes an alert, case or any other record, and nothing can be uploaded.
+Added on 2026-11-19, extended by D-033. The assistant changes no record by itself: it only proposes a note or a status
+change of a case, and the owner of the chat approves or rejects it. Policy documents are added by Admins, not in the chat.
 Admins and Supervisors of the campus (Supervisors: operational scope — see D-027 item 9); Guards `403 STAFF_ONLY`;
 Super Admin tokens `403 SUPER_ADMIN_NOT_ALLOWED`. Chats are private to their owner (Row-Level Security); another
 user's or campus's chat is `404 ASSISTANT_SESSION_NOT_FOUND`. The full SRS (every field, enum, block and setting) is
@@ -380,12 +381,18 @@ at the end of `FYP_Documentation/FYP_Final_Organization_Admin_Dashboard_Pages_an
 | `DELETE /assistant/sessions/{session_id}` | — | `204` (messages deleted with it; audited `ASSISTANT_SESSION_DELETED`) |
 | `POST /assistant/sessions/{session_id}/messages` | `{content: 1–1000 chars}` | `201 {session, user_message, assistant_message}`; `409 ASSISTANT_SESSION_FULL` after 400 messages; `422` blank |
 | `POST /assistant/incidents/{incident_id}/investigate` | — | `201 {session, user_message, assistant_message}`: timeline, related events (±30 min) and evidence gaps in the caller's latest chat about the case (a new one if none); `404 INCIDENT_NOT_FOUND` |
+| `POST /assistant/alerts/{alert_id}/investigate` | — | `201 {session, user_message, assistant_message, proposal\|null}`: a new chat with a `stages` block (F-10.4); a proposed note only when the alert is in an open case; `404 ALERT_NOT_FOUND` |
+| `POST /assistant/proposals/{proposal_id}/approve` | `{note?: ≤2000}` | `<Proposal>`; carries the change out once, as the caller; `404 ASSISTANT_PROPOSAL_NOT_FOUND`, `409 ASSISTANT_PROPOSAL_DECIDED`, `422 NOTE_REQUIRED` |
+| `POST /assistant/proposals/{proposal_id}/reject` | — | `<Proposal>`; nothing is changed |
+| `GET /assistant/policies` | — | `[{id, title, file_name, page_count, uploaded_by_name, created_at}]` |
+| `POST /assistant/policies` | multipart `title`, `file` (PDF, `.txt`, `.md`, ≤ 10 MB) | Admins: `201`; `409 POLICY_ALREADY_ADDED`; `422 DOCUMENT_*` |
+| `DELETE /assistant/policies/{document_id}` | — | Admins: `204`; `404 POLICY_NOT_FOUND` |
 | `POST /internal/assistant/purge-expired` | header `X-Service-Token` | `{deleted, retention_days}`: chats inactive > `AI_CHAT_RETENTION_DAYS` (storage retention daemon) |
 
 `<Session>` = `{id, title, context_incident_id, context_incident_reference ("INC-000012"|null), created_at, updated_at,
 last_active_at, message_count}`. `<Message>` = `{id, session_id, role: USER|ASSISTANT, content, citations:
-[{entity_type: ALERT|INCIDENT|CAMERA|EVIDENCE|MANUAL_REPORT|LOCATION, id, label, route}], tool_calls: [{tool, arguments,
-outcome: OK|EMPTY|DENIED|ERROR, rows, latency_ms, error?}], blocks: [metrics|table|bars|timeline|notice],
+[{entity_type: ALERT|INCIDENT|CAMERA|EVIDENCE|MANUAL_REPORT|LOCATION|POLICY, id, label, route}], tool_calls: [{tool, arguments,
+outcome: OK|EMPTY|DENIED|ERROR, rows, latency_ms, error?, output|null}], blocks: [metrics|table|bars|timeline|notice|stages],
 insufficient_evidence, provider, model_name, created_at}`. Audit category `AI_ASSISTANT` (actions `ASSISTANT_QUERY`,
 `ASSISTANT_TOOL_CALL`, `ASSISTANT_SESSION_DELETED`); `GET /audit-logs?category=AI_ASSISTANT` works for Admins (all)
 and Supervisors (own records only). Settings: `AI_LLM_PROVIDER`, `AI_LLM_BASE_URL`, `AI_LLM_MODEL` (`qwen2.5:7b`),

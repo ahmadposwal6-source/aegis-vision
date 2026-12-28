@@ -22,6 +22,8 @@ export interface ToolCallSummary {
   rows: number;
   latency_ms: number;
   error?: string | null;
+  /** What the tool returned (user story F-10.5); absent in older answers. */
+  output?: Record<string, unknown> | null;
 }
 
 export type Block =
@@ -32,6 +34,11 @@ export type Block =
       type: "timeline";
       title: string;
       items: { at: string; label: string; detail: string; entity_type?: EntityType; entity_id?: string }[];
+    }
+  | {
+      type: "stages";
+      title: string;
+      items: { title: string; status: "DONE" | "NOTHING_FOUND" | "FAILED" | "WAITING"; summary: string }[];
     }
   | { type: "notice"; tone: "info" | "warning"; text: string };
 

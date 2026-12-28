@@ -8,6 +8,7 @@ GET    /assistant/sessions/{session_id}              the chat with its messages
 DELETE /assistant/sessions/{session_id}              clear / delete the chat (audited)
 POST   /assistant/sessions/{session_id}/messages     {content} → the question and the grounded answer (audited)
 POST   /assistant/incidents/{incident_id}/investigate  timeline, related events and gaps of a case in its chat
+POST   /assistant/alerts/{alert_id}/investigate      guided investigation of an alert, stage by stage (F-10.4)
 POST   /assistant/proposals/{proposal_id}/approve    {note?} carry out a proposed action as the caller (audited)
 POST   /assistant/proposals/{proposal_id}/reject     reject it (audited)
 GET    /assistant/policies                           the approved policy documents
@@ -162,6 +163,17 @@ async def investigate_incident(
     incident_id: UUID, actor: StaffDep, session: SessionDep, request: Request
 ) -> AssistantExchangeResponse:
     return _exchange(await _service(actor, session, request).investigate(incident_id))
+
+
+@router.post(
+    "/alerts/{alert_id}/investigate",
+    response_model=AssistantExchangeResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def investigate_alert(
+    alert_id: UUID, actor: StaffDep, session: SessionDep, request: Request
+) -> AssistantExchangeResponse:
+    return _exchange(await _service(actor, session, request).investigate_alert(alert_id))
 
 
 @router.post("/proposals/{proposal_id}/approve", response_model=ProposalResponse)

@@ -22,6 +22,7 @@ from uuid import UUID
 
 from assistant_engine import AssistantEngine
 from assistant_engine.guardrails import classify_request, redact
+from assistant_engine.types import bounded_output
 
 from src.application.services import assistant_actions, policy_text
 from src.application.use_cases.incident_use_cases import IncidentService
@@ -29,6 +30,7 @@ from src.application.use_cases.incident_use_cases import IncidentService
 from src.domain.entities.incident import IncidentStatus
 from src.domain.entities.user import User
 from src.domain.exceptions.domain_errors import Conflict, NotFound, ValidationFailed
+from src.infrastructure.database.repositories.assistant_alert_repository import SqlAlertInvestigation, Stage
 from src.infrastructure.database.repositories.assistant_policy_repository import (
     ProposalRow,
     SqlPolicyRepository,
@@ -197,7 +199,14 @@ class AssistantService:
                 for i, title in dict((m.document_id, m.title) for m in found).items()
             ],
             tool_calls=[
-                {"tool": "policy_search", "arguments": {}, "outcome": outcome, "rows": len(found), "latency_ms": latency}
+                {
+                    "tool": "policy_search",
+                    "arguments": {"words": policy_text.search_words(question)},
+                    "outcome": outcome,
+                    "rows": len(found),
+                    "latency_ms": latency,
+                    "output": {"passages": [{"document": m.title, "page": m.page, "text": m.content} for m in found]},
+                }
             ],
             context=await self._repo.last_context(session.id),
             insufficient_evidence=not found,
@@ -269,6 +278,86 @@ class AssistantService:
         )
         await self._tx.commit()
         return replace(exchange, proposal=proposal)
+
+    async def investigate_alert(self, alert_id: UUID) -> Exchange:
+        """The guided investigation of one alert (user story F-10.4). It only reads. When the alert belongs to an open
+        case it ends with a proposed note, which waits for the caller's decision."""
+        investigation = SqlAlertInvestigation(self._db, self._actor)
+        alert = await investigation.alert(alert_id)
+        if alert is None:
+            raise NotFound("Alert not found.", code="ALERT_NOT_FOUND")
+        started = perf_counter()
+        stages = await investigation.stages(alert)
+        advice = assistant_actions.alert_advice(
+            alert.status, linked=alert.case_id is not None, outputs={s.key: s.output for s in stages if s.output}
+        )
+        stages.append(
+            Stage(
+                "recommendation",
+                "Recommend next steps",
+                "WAITING" if alert.case_id else "DONE",
+                " ".join(advice) + (" A note for the case waits for your approval." if alert.case_id else ""),
+            )
+        )
+        title = f"Investigate alert on {alert.camera_name}"[:120]
+        session = await self._repo.create_session(title, alert.case_id)
+        question = f"Investigate the alert on {alert.camera_name}, stage by stage."
+        user_message = await self._repo.add_message(session.id, "USER", question)
+        content = "\n".join([stages[0].summary, "Recommended next steps:", *(f"• {a}" for a in advice)])
+        evidence = [s for s in stages if s.key != "recommendation"]
+        outcomes = {"DONE": "OK", "NOTHING_FOUND": "EMPTY", "FAILED": "ERROR"}
+        calls: list[dict[str, Any]] = [
+            {
+                "tool": s.key,
+                "arguments": s.arguments,
+                "outcome": outcomes[s.status],
+                "rows": s.rows,
+                "latency_ms": s.latency_ms,
+                "output": bounded_output(s.output),
+            }
+            for s in evidence
+        ]
+        assistant_message = await self._repo.add_message(
+            session.id,
+            "ASSISTANT",
+            content,
+            citations=[c.to_dict() for s in stages for c in s.citations],
+            tool_calls=calls,
+            blocks=[
+                {
+                    "type": "stages",
+                    "title": "Investigation stages",
+                    "items": [{"title": s.title, "status": s.status, "summary": s.summary} for s in stages],
+                }
+            ],
+            insufficient_evidence=any(s.status == "FAILED" for s in stages),
+            provider="deterministic",
+        )
+        await self._repo.touch(session.id)
+        await self._audit.record(
+            self._actor,
+            "ASSISTANT_QUERY",
+            _TARGET,
+            session.id,
+            {
+                "question": question[:300],
+                "alert_id": str(alert_id),
+                "tools": [s.key for s in evidence],
+                "latency_ms": round((perf_counter() - started) * 1000, 1),
+            },
+        )
+        proposal = None
+        if alert.case_id:
+            findings = "AI investigation of an alert (to be verified): " + " ".join(s.summary for s in stages[:4])
+            proposal = await self._propose(
+                session,
+                alert.case_id,
+                assistant_actions.ProposedAction("ADD_NOTE", note=findings[: assistant_actions.MAX_NOTE]),
+            )
+        refreshed = await self._repo.session(session.id)
+        assert refreshed is not None
+        await self._tx.commit()
+        return Exchange(refreshed, user_message, assistant_message, proposal)
 
     async def _answer(self, session: SessionRow, question: str, proposal: ProposalRow | None = None) -> Exchange:
         started = perf_counter()

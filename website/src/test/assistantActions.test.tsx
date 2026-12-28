@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { ProposalCard } from "../features/assistant/components/ProposalCard";
 import { PoliciesPage } from "../features/assistant/pages/PoliciesPage";
+import { InvestigatePanel } from "../features/assistant/components/InvestigatePanel";
 import type { Proposal } from "../features/assistant/types";
 import { mockApi, renderAs } from "./helpers";
 
@@ -63,5 +64,31 @@ describe("Policy documents", () => {
     renderAs("SUPERVISOR", <PoliciesPage />);
     expect(await screen.findByText("Evacuation policy")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Add document|Remove/ })).toBeNull();
+  });
+});
+
+describe("Guided investigation of an alert (F-10.4, F-10.5)", () => {
+  it("shows every stage and the input and output of each tool", async () => {
+    const calls = mockApi([[/\/assistant\/alerts\/a1\/investigate$/, {
+      session: { id: "s1", title: "t" },
+      proposal: PROPOSAL,
+      assistant_message: {
+        id: "m1", session_id: "s1", role: "ASSISTANT", content: "Possible event", citations: [], insufficient_evidence: false,
+        provider: "deterministic", model_name: null, created_at: "2026-12-01T10:00:00Z",
+        blocks: [{ type: "stages", title: "Investigation stages", items: [
+          { title: "Read the alert", status: "DONE", summary: "Weapon on Gate" },
+          { title: "Recommend next steps", status: "WAITING", summary: "Escalate" },
+        ] }],
+        tool_calls: [{ tool: "alert_facts", arguments: { alert: "a1" }, outcome: "OK", rows: 1, latency_ms: 2, output: { camera: "Gate cam" } }],
+      },
+    }]]);
+    renderAs("SUPERVISOR", <InvestigatePanel alertId="a1" />);
+    fireEvent.click(screen.getByTestId("investigate-run"));
+    expect(await screen.findByText("1. Read the alert")).toBeTruthy();
+    expect(screen.getByText("Waiting for you")).toBeTruthy();
+    expect(screen.getByText(/"alert": "a1"/)).toBeTruthy();
+    expect(screen.getByText(/"camera": "Gate cam"/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(calls).toHaveLength(1);
   });
 });

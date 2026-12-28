@@ -5,7 +5,7 @@ The 108 user stories of the product backlog (final report, Sections 3.2.1 to 3.2
 - **Sprint 1 and 2 tasks** are the assignments recorded in the report (Sections 4.4.2 and 4.5.2).
 - **Story owners** are a proposed split: whole epics, following those assignments and each member's model work where possible, balanced by story points. The report does not name an owner per story.
 - An owner is responsible for the story from here on. This is not a record of who wrote the existing code; the Git history is.
-- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code.
+- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code. "Done" means built and tested after that review.
 
 ## Summary
 
@@ -240,10 +240,10 @@ Main code: [`backend/services/ai_rag_and_agent`](../backend/services/ai_rag_and_
 | ID | User story | Priority | Points | Status |
 |---|---|---|---|---|
 | F-10 | As a Supervisor, I can ask the assistant about recent alerts and incidents, so that I can investigate faster. | Medium | 8 | Pending |
-| F-10.2 | As a Supervisor, I can approve or reject any action proposed by the assistant, so that a person makes the final decision. | High | 5 | Pending |
-| F-10.3 | As an Organization Admin, I can upload and remove approved security manuals and policy documents, so that the assistant answers from our own procedures. | Medium | 5 | Pending |
-| F-10.4 | As a Supervisor, I can start a guided investigation for an alert and see each workflow stage, so that the analysis is structured. | Medium | 8 | Pending |
-| F-10.5 | As a Supervisor, I can inspect the tool calls of the investigation agent with their inputs and outputs, so that I can check what the agent did. | Low | 3 | Pending |
+| F-10.2 | As a Supervisor, I can approve or reject any action proposed by the assistant, so that a person makes the final decision. | High | 5 | Done |
+| F-10.3 | As an Organization Admin, I can upload and remove approved security manuals and policy documents, so that the assistant answers from our own procedures. | Medium | 5 | Done |
+| F-10.4 | As a Supervisor, I can start a guided investigation for an alert and see each workflow stage, so that the analysis is structured. | Medium | 8 | Done |
+| F-10.5 | As a Supervisor, I can inspect the tool calls of the investigation agent with their inputs and outputs, so that I can check what the agent did. | Low | 3 | Done |
 
 ### F-13 Organization, Building, Floor, Area & Camera Management
 

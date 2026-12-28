@@ -131,7 +131,7 @@ def test_chatbot_records_are_scrubbed_and_compatible_with_export_logs(tmp_path: 
             "id": uuid4(), "question": "Did Ali Raza respond to INC-000012? Mail ali.raza@example.com",
             "content": "Ali Raza acknowledged INC-000012 at 22:10. Call 0300-1234567.", "user_feedback": "UP",
             "tool_calls": [{"tool": "case_timeline", "arguments": {"incident_id": str(uuid4()), "person": "Ali Raza"},
-                            "rows": 3, "outcome": "OK"}],
+                            "rows": 3, "outcome": "OK", "output": {"place": "Main Gate"}}],
             "insufficient_evidence": False, "provider": "ollama", "model_name": "qwen2.5:7b-instruct",
             "created_at": datetime(2026, 12, 3, tzinfo=UTC),
         },
@@ -146,7 +146,7 @@ def test_chatbot_records_are_scrubbed_and_compatible_with_export_logs(tmp_path: 
     assert "ali.raza@example.com" not in first["question"] and "0300-1234567" not in first["answer"]
     assert "INC-000012" in first["answer"]  # case references stay
     assert first["user_feedback"] == "UP" and first["provider"] == "ollama" and first["insufficient_evidence"] is False
-    assert first["tool_calls"][0]["tool"] == "case_timeline"
+    assert first["tool_calls"][0]["tool"] == "case_timeline" and "output" not in first["tool_calls"][0]
     assert "incident_id" not in first["tool_calls"][0]["arguments"]
     assert "id" not in first and records[1]["tool_calls"] == []
     assert hitl.chatbot_records(rows, ["Ali Raza"], only_rated=True) == [first]

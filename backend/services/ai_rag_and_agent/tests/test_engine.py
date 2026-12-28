@@ -83,6 +83,7 @@ async def test_the_deterministic_answer_is_grounded_cited_and_keeps_context(voca
         "outcome": "OK",
         "rows": 3,
         "latency_ms": 0.0,
+        "output": TREND,
     }
 
     first = await engine.answer(

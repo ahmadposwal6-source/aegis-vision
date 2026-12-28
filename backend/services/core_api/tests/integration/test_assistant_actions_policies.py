@@ -6,7 +6,7 @@ from typing import Any
 
 from httpx import AsyncClient
 
-from tests.integration.test_alerts import ok, site  # noqa: F401  (site is a fixture)
+from tests.integration.test_alerts import new_alert, ok, site  # noqa: F401  (site is a fixture)
 from tests.integration.test_assistant import answer, ask
 from tests.integration.test_ownership_and_deletion import headers, one, ucp  # noqa: F401
 
@@ -110,3 +110,36 @@ async def test_admins_manage_documents_and_the_assistant_quotes_them(
     assert (await client.delete(url, headers=headers(site["b"]))).status_code == 404
     assert (await client.delete(url, headers=headers(admin))).status_code == 204
     assert answer(await ask(client, supervisor, question))["insufficient_evidence"] is True
+
+
+async def test_an_alert_is_investigated_stage_by_stage(
+    registration_client: AsyncClient, site: dict[str, Any], owner_query
+) -> None:
+    client, supervisor = registration_client, site["sa"]
+    await add(client, site["a"], "Weapon policy", b"If a weapon is seen, lock the doors and call the police.")
+    alert = await new_alert(client, site["camera_a"])
+    url = f"/assistant/alerts/{alert}/investigate"
+    before = one(owner_query, "SELECT updated_at FROM alerts WHERE id = %(i)s", i=alert)
+
+    exchange = await ok(client, supervisor, "POST", url)
+    message = exchange["assistant_message"]
+    [block] = [b for b in message["blocks"] if b["type"] == "stages"]
+    assert [s["title"] for s in block["items"]] == [
+        "Read the alert", "Check the response", "Look for related events", "Check footage and evidence",
+        "Search the policy documents", "Recommend next steps",
+    ]  # fmt: skip
+    assert "FAILED" not in [s["status"] for s in block["items"]] and block["items"][-1]["status"] == "DONE"
+    assert "lock the doors" in block["items"][4]["summary"] and "Possible event" in message["content"]
+    calls = {c["tool"]: c for c in message["tool_calls"]}
+    assert calls["alert_facts"]["arguments"] == {"alert": alert} and calls["alert_facts"]["output"]["type"] == "WEAPON"
+    assert calls["alert_evidence"]["output"]["footage_gaps"] and calls["policy_search"]["output"]["passages"]
+    assert exchange["proposal"] is None  # no case to write to
+    assert one(owner_query, "SELECT updated_at FROM alerts WHERE id = %(i)s", i=alert) == before  # it only reads
+
+    case = await ok(client, site["a"], "POST", "/incidents", {"title": "Weapon", "priority": "HIGH", "alert_ids": [alert]})
+    linked = await ok(client, supervisor, "POST", url)
+    assert linked["proposal"]["incident_id"] == case["id"] and linked["proposal"]["status"] == "PENDING"
+    assert linked["assistant_message"]["blocks"][0]["items"][-1]["status"] == "WAITING"
+
+    for stranger, code in ((site["b"], 404), (site["ga"], 403)):  # another campus, a Guard
+        assert (await client.post(f"{API}{url}", headers=headers(stranger))).status_code == code

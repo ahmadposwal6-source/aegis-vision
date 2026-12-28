@@ -74,6 +74,7 @@ class ToolCallResponse(_Out):
     rows: int
     latency_ms: float
     error: str | None = None
+    output: dict[str, Any] | None = Field(default=None, description="What the tool returned; null in older answers")
 
 
 class AssistantMessageResponse(_Out):
@@ -83,7 +84,7 @@ class AssistantMessageResponse(_Out):
     content: str
     citations: list[CitationResponse]
     tool_calls: list[ToolCallResponse]
-    blocks: list[dict[str, Any]] = Field(description="metrics | table | bars | timeline | notice blocks")
+    blocks: list[dict[str, Any]] = Field(description="metrics | table | bars | timeline | notice | stages blocks")
     insufficient_evidence: bool
     provider: Provider | None
     model_name: str | None
