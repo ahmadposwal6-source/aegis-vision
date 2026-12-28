@@ -1,11 +1,11 @@
-"""Person detection history bodies (user stories F-1, F-1.2). AI results are possible detections, never identities."""
+"""Person detection history bodies (user stories F-1, F-1.2, F-2.2, F-2.3). AI results are possible detections, never identities."""
 
 from datetime import datetime
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from src.domain.entities.person_track import PersonTrack
+from src.domain.entities.person_track import PersonTrack, TrackPoint
 
 
 class PersonTrackResponse(BaseModel):
@@ -39,6 +39,29 @@ class PersonTrackPageResponse(BaseModel):
 
     total: int
     items: list[PersonTrackResponse]
+
+
+class TrackPointResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seen_at: datetime
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    confidence: float
+
+    @classmethod
+    def of(cls, p: TrackPoint) -> "TrackPointResponse":
+        return cls(seen_at=p.seen_at, x1=p.x1, y1=p.y1, x2=p.x2, y2=p.y2, confidence=p.confidence)
+
+
+class TrackPathResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    track: PersonTrackResponse
+    points: list[TrackPointResponse] = Field(description="Oldest first; boxes are fractions of the frame")
+    truncated: bool = Field(description="True when the track has more positions than are returned")
 
 
 class TrackPointIntake(BaseModel):

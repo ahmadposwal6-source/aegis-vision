@@ -14,6 +14,7 @@ import { alerts } from "../api";
 import { AlertChat } from "../components/AlertChat";
 import { AlertMediaCard, EscalationsCard, HandlerCard, LinkedCasesCard } from "../components/AlertOperations";
 import { EscalateDialog } from "../components/EscalateDialog";
+import { AlertTracksCard } from "../../person-tracks/components/AlertTracksCard";
 import { SaveEvidenceDialog } from "../../video";
 import { VaultPromotion } from "../../video/components/VaultPromotion";
 import {
@@ -238,6 +239,7 @@ export function AlertDetailPage() {
           <div className="stack">
             <HandlerCard key={`${a.handled_by ?? ""}-${a.updated_at}`} alert={a} closed={closed} myId={session?.account_id} onChanged={refresh} />
             <LinkedCasesCard alert={a} />
+            <AlertTracksCard alertId={a.id} detectedAt={a.detected_at} />
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { RotateCw } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button, DataTable, ErrorState, Field, PageHeader, Pagination, type Column } from "../../../components/ui";
 import { useAsync } from "../../../hooks/useAsync";
@@ -12,7 +13,7 @@ const LIMIT = 50;
 const COLUMNS: Column<PersonTrack>[] = [
   { key: "camera", header: "Camera", render: (t) => t.camera_name },
   { key: "location", header: "Location", render: (t) => t.location ?? "—" },
-  { key: "track", header: "Track", render: (t) => <span className="mono">#{t.track_id}</span> },
+  { key: "track", header: "Track", render: (t) => <Link to={`/person-tracks/${t.id}`}>#{t.track_id} path</Link> },
   { key: "first", header: "First seen", render: (t) => formatDateTime(t.first_seen_at) },
   { key: "last", header: "Last seen", render: (t) => formatDateTime(t.last_seen_at) },
   { key: "confidence", header: "Best confidence", align: "right", render: (t) => `${Math.round(t.max_confidence * 100)}%` },

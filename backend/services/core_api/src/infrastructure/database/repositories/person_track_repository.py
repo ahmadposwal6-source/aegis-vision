@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.entities.person_track import PersonTrack
+from src.domain.entities.person_track import PersonTrack, TrackPoint
 from src.domain.entities.user import User
 
 _TRACK = """t.id, t.camera_id, t.camera_name, t.building_name, t.floor_name, t.area_name, t.track_id,
@@ -55,6 +55,26 @@ class SqlPersonTrackRepository:
             )
             or 0
         )
+
+    async def get(self, person_track_id: UUID) -> PersonTrack | None:
+        row = (
+            await self._session.execute(
+                text(f"SELECT {_TRACK} FROM person_tracks t WHERE t.id = :id AND {_SCOPE}"),
+                {**self._scope, "id": person_track_id},
+            )
+        ).first()
+        return None if row is None else _track(row)
+
+    async def path(self, person_track_id: UUID, limit: int) -> list[TrackPoint]:
+        """The track's positions, oldest first."""
+        rows = await self._session.execute(
+            text(
+                "SELECT t.seen_at, t.x1, t.y1, t.x2, t.y2, t.confidence FROM person_track_points t "
+                f"WHERE t.person_track_id = :id AND {_SCOPE} ORDER BY t.seen_at LIMIT :limit"
+            ),
+            {**self._scope, "id": person_track_id, "limit": limit},
+        )
+        return [TrackPoint(r.seen_at, r.x1, r.y1, r.x2, r.y2, float(r.confidence)) for r in rows]
 
     async def search(
         self, *, camera_id: UUID | None, since: datetime | None, until: datetime | None, limit: int, offset: int

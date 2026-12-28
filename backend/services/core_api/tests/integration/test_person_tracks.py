@@ -1,4 +1,4 @@
-"""Person detection history (migration 0040; user stories F-1, F-1.2): worker intake, filters by camera and period,
+"""Person detection history (migration 0040; user stories F-1, F-1.2, F-2.2, F-2.3): worker intake, filters by camera and period,
 repeated requests, switched-off cameras, roles, campus isolation and expiry."""
 
 # ruff: noqa: F811  (imported fixtures are used as test parameters)
@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 from httpx import AsyncClient
 
 from tests.integration.test_alert_operations import SERVICE, ops_client  # noqa: F401  (a fixture)
-from tests.integration.test_alerts import ok, site  # noqa: F401  (site is a fixture)
+from tests.integration.test_alerts import new_alert, ok, site  # noqa: F401  (site is a fixture)
 from tests.integration.test_ownership_and_deletion import count, headers, ucp  # noqa: F401
 from tests.integration.test_person_search import camera_a_runs_reid, second_camera  # noqa: F401  (opts the camera in)
 
@@ -110,3 +110,40 @@ async def test_history_expires_with_the_recordings(ops_client: AsyncClient, site
     purged = await client.post(f"{API}/internal/person-tracks/purge-expired", headers=SERVICE)
     assert purged.status_code == 200 and purged.json() == {"deleted": 1}
     assert count(owner_query, "SELECT 1 FROM person_tracks") == 1 and count(owner_query, "SELECT 1 FROM person_track_points") == 1
+
+
+async def test_the_path_of_a_track_is_in_time_order_and_private_to_the_campus(
+    ops_client: AsyncClient, site: dict[str, Any]
+) -> None:
+    client, run = ops_client, uuid4()
+    later, earlier = point(1, NOW, 0.5), point(1, NOW - timedelta(seconds=3), 0.1)
+    await send(client, site["camera_a"], run, [later, point(2, NOW, 0.7)])
+    await send(client, site["camera_a"], run, [earlier])  # a delayed batch
+    items = (await ok(client, site["sa"], "GET", "/person-tracks"))["items"]
+    track = next(t for t in items if t["track_id"] == 1)
+    path = await ok(client, site["sa"], "GET", f"/person-tracks/{track['id']}/path")
+    assert [round(p["x1"], 3) for p in path["points"]] == [0.1, 0.5] and path["truncated"] is False
+    assert path["track"]["id"] == track["id"]
+    url = f"{API}/person-tracks/{track['id']}/path"
+    assert (await client.get(url, headers=headers(site["b"]))).status_code == 404  # another campus
+    assert (await client.get(url, headers=headers(site["ga"]))).status_code == 403
+
+
+async def test_an_alert_shows_who_was_in_view_when_it_was_detected(
+    ops_client: AsyncClient, site: dict[str, Any], owner_query, owner_execute
+) -> None:
+    client, gate, corridor = ops_client, site["camera_a"], second_camera(owner_query, site)
+    alert = await new_alert(client, gate)
+    at = NOW - timedelta(minutes=10)
+    owner_execute("UPDATE alerts SET detected_at = %(t)s, last_detected_at = %(t)s WHERE id = %(a)s", {"t": at, "a": alert})
+    await send(client, gate, uuid4(), [
+        point(1, at - timedelta(seconds=20)), point(1, at + timedelta(seconds=5)),  # in view throughout
+        point(2, at - timedelta(minutes=2)),  # left before
+        point(3, at + timedelta(minutes=2)),  # came after
+    ])  # fmt: skip
+    await send(client, corridor, uuid4(), [point(4, at)])  # another camera
+    found = await ok(client, site["sa"], "GET", f"/person-tracks/for-alert/{alert}")
+    assert [t["track_id"] for t in found] == [1]
+    url = f"{API}/person-tracks/for-alert/{alert}"
+    assert (await client.get(url, headers=headers(site["b"]))).status_code == 404
+    assert (await client.get(url, headers=headers(site["ga"]))).status_code == 403

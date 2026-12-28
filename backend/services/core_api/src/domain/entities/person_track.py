@@ -16,3 +16,15 @@ class PersonTrack:
     first_seen_at: datetime
     last_seen_at: datetime
     max_confidence: float
+
+
+@dataclass(frozen=True, slots=True)
+class TrackPoint:
+    """Where a track was at a moment: its box as fractions of the frame."""
+
+    seen_at: datetime
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    confidence: float
