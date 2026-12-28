@@ -1,0 +1,14 @@
+# Settings that are not secret (see .env.example for all of them). The overlays change what differs per environment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aegis-config
+data:
+  APP_ENV: production
+  EMAIL_DELIVERY_MODE: none
+  DEV_OUTBOX_DIR: /tmp/dev_outbox
+  APP_DB_USER: cctv_app
+  PLATFORM_DB_USER: cctv_platform
+  POSTGRES_DB: cctv_security
+  CCTV_STORAGE_ROOT: /mnt/cctv_storage
+  FORWARDED_ALLOW_IPS: "*"  # core-api is reachable only from the web gateway and the workers (NetworkPolicy)

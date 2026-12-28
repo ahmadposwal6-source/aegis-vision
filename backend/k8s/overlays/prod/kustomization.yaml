@@ -1,0 +1,14 @@
+# A server. Real email needs BREVO_API_KEY and BREVO_SENDER_EMAIL in aegis-secrets.
+# "images" must point at your own registry and a fixed tag before deploying.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: aegis-config
+        namespace: aegis-vision
+      data:
+        EMAIL_DELIVERY_MODE: brevo

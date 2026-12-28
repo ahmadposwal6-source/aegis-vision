@@ -1,13 +1,11 @@
 # Backend
 
-Status (2026-10-29): only **`services/core_api`** (FastAPI + PostgreSQL 16) has working code. The other
-services, `docker-compose.yml`, the Dockerfiles and `k8s/` are empty placeholders.
-
 **Latest (2026-12-08):**
 - **What's built:** `core_api`, `cv_inference`, `video_ingestion`, `storage_retention_daemon`, `ai_rag_and_agent`
   and `ml_training`, up to decision **D-032**: the human-in-the-loop feedback loop, the 24-hour evidence staging
   queue, chatbot thumbs and the offline ML export (migration 0038).
-- **What's still empty:** `docker-compose.yml`, the Dockerfiles and `k8s/`.
+- **What's still empty:** `services/alert_notification` and `services/incident_chat` (alerts and chat run in
+  `core_api`), and their files in `k8s/`.
 - **Where to look:** `docs/decision_log.md` and `docs/implementation_log.md`.
 
 ## Documentation
@@ -31,4 +29,13 @@ TEST_POSTGRES_PLATFORM_USER=cctv_platform TEST_POSTGRES_PLATFORM_PASSWORD=<platf
   `PLATFORM_DB_USER` set.
 - **Configuration:** `.env.example`. Put real secrets only in your own `.env`.
 
-Docker-based setup is not available yet: the Compose file is empty.
+## Run on Kubernetes (Docker Desktop)
+
+1. In Docker Desktop, open **Settings > Kubernetes** and turn on **Enable Kubernetes**.
+2. From `backend/`, run `bash scripts/deploy_k8s.sh`. It builds the images, creates random secrets and a local
+   certificate on the first run, and starts everything in the namespace `aegis-vision`.
+3. Open `https://localhost` (organization app) or `https://localhost:9443` (Super Admin). The browser warns about the
+   certificate because it is made on your computer.
+
+The vision worker needs trained model files, which are not in the repository, so the script does not start it. See
+`k8s/base/deployments/cv-inference-deploy.yaml`.

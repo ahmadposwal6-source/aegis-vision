@@ -1,0 +1,98 @@
+# The platform on one machine. From backend/:
+#   cp .env.example .env     fill in the passwords, JWT_SECRET_KEY, DETECTION_INGEST_TOKEN and INTERNAL_SERVICE_TOKEN
+#   put tls.crt and tls.key in ./tls (scripts/make_dev_certificate.sh makes a self-signed pair)
+#   docker compose up -d --build
+# Organization web app: https://localhost   Super Admin: https://localhost:9443
+name: aegis-vision
+
+x-core-api: &core-api
+  image: aegis/core-api
+  build: { context: ., dockerfile: services/core_api/Dockerfile }
+  env_file: .env
+  environment: &core-api-env
+    DATABASE_URL: postgresql+asyncpg://${APP_DB_USER:-cctv_app}:${APP_DB_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-cctv_security}
+    PLATFORM_DATABASE_URL: postgresql+asyncpg://${PLATFORM_DB_USER:-cctv_platform}:${PLATFORM_DB_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-cctv_security}
+    MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-cctv_security}
+    CCTV_STORAGE_ROOT: /mnt/cctv_storage
+    DEV_OUTBOX_DIR: /tmp/dev_outbox
+    FORWARDED_ALLOW_IPS: "*"  # the port is not published; only the web gateway reaches it
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-cctv_security}
+      APP_DB_USER: ${APP_DB_USER:-cctv_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      PLATFORM_DB_USER: ${PLATFORM_DB_USER:-cctv_platform}
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:  # database migrations, then the first Super Admin (an existing account is never changed)
+    <<: *core-api
+    command: ["sh", "-c", "alembic upgrade head && python -m src.entrypoints.seed_super_admin"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  core-api:
+    <<: *core-api
+    volumes: ["storage:/mnt/cctv_storage"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  web:
+    image: aegis/web
+    build: { context: .., dockerfile: backend/docker/web/Dockerfile }
+    ports: ["80:8080", "443:8443", "9443:9443"]
+    volumes: ["./tls:/etc/nginx/tls:ro"]
+    depends_on: [core-api]
+    restart: unless-stopped
+
+  video-ingestion:
+    image: aegis/video-ingestion
+    build: { context: ., dockerfile: services/video_ingestion/Dockerfile }
+    environment:
+      INGEST_API_BASE_URL: http://core-api:8000
+      INGEST_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?}
+    volumes: ["storage:/mnt/cctv_storage"]
+    depends_on: [core-api]
+    restart: unless-stopped
+
+  retention:
+    image: aegis/storage-retention
+    build: { context: ., dockerfile: services/storage_retention_daemon/Dockerfile }
+    environment:
+      RETENTION_API_BASE_URL: http://core-api:8000
+      RETENTION_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?}
+    volumes: ["storage:/mnt/cctv_storage"]
+    depends_on: [core-api]
+    restart: unless-stopped
+
+  # One worker per camera, only with --profile vision. Needs the model weights (services/cv_inference/weights) and:
+  #   CV_CAMERA_ID=<camera id> CV_SPOOL_DIR=/mnt/cctv_storage/<the camera's frames folder>
+  cv-inference:
+    profiles: [vision]
+    image: aegis/cv-inference
+    build: { context: ., dockerfile: services/cv_inference/Dockerfile }
+    environment:
+      CV_API_BASE_URL: http://core-api:8000
+      CV_DETECTION_INGEST_TOKEN: ${DETECTION_INGEST_TOKEN:-}
+      CV_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?}
+    command: ["--spool-dir", "${CV_SPOOL_DIR:-}", "--camera-id", "${CV_CAMERA_ID:-}", "--storage-root", "/mnt/cctv_storage"]
+    volumes:
+      - storage:/mnt/cctv_storage
+      - ./services/cv_inference/weights:/app/weights:ro
+    depends_on: [core-api]
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  storage:

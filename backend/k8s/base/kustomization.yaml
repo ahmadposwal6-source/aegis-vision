@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aegis-vision
+resources:
+  - namespaces/namespace.yaml
+  - configmaps/global-config.yaml
+  - storage/pvc-cctv-recordings.yaml
+  - infrastructure/postgres-statefulset.yaml
+  - infrastructure/network-policies.yaml
+  - services/core-api-svc.yaml
+  - deployments/core-api-deploy.yaml
+  - deployments/web-deploy.yaml
+  - deployments/video-ingest-deploy.yaml
+  - deployments/retention-deploy.yaml
+# Not listed: secrets (created on the cluster), the per-camera cv-inference template, and the empty files of services
+# that do not exist as separate processes (alert dispatch, chat and the AI assistant run inside core-api; nothing in the
+# code uses RabbitMQ or Redis yet).

@@ -1,0 +1,5 @@
+# Development only (Compose reads this file automatically): PostgreSQL on this machine, for tests and database tools.
+# On a server run:  docker compose -f docker-compose.yml up -d
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]

@@ -1,0 +1,14 @@
+# This laptop (Docker Desktop's Kubernetes). Emails are written to /tmp/dev_outbox in the core-api pod, not sent.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: aegis-config
+        namespace: aegis-vision
+      data:
+        APP_ENV: development
+        EMAIL_DELIVERY_MODE: dev_outbox

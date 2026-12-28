@@ -1,0 +1,14 @@
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+**/tests
+**/.env
+**/.env.*
+**/.dev_outbox
+.venv
+docs
+k8s
+ml_training
+storage

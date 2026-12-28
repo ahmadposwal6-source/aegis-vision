@@ -1,0 +1,7 @@
+*
+!website
+!super_admin
+!backend/docker/web/nginx.conf
+**/node_modules
+**/dist
+**/.env*

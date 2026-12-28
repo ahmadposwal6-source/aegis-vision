@@ -76,3 +76,7 @@ services/cv_inference/weights/*
 .vscode/
 .idea/
 .DS_Store
+
+# --- TLS certificates (backend/tls) ---
+/tls/
+*.crt

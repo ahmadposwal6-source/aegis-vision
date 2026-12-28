@@ -1,0 +1,12 @@
+# Recordings, live frames, evidence and photos (CCTV_STORAGE_ROOT). One volume, because evidence is cut from the
+# recordings on the same disk. ReadWriteOnce: every pod that uses it runs on one node; a cluster with several nodes
+# needs a ReadWriteMany storage class here.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cctv-storage
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi

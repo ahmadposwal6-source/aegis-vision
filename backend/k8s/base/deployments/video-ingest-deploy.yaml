@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: video-ingestion
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: video-ingestion }
+  template:
+    metadata:
+      labels: { app: video-ingestion }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: video-ingestion
+          image: aegis/video-ingestion
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: INGEST_API_BASE_URL, value: http://core-api:8000 }
+            - name: INGEST_SERVICE_TOKEN
+              valueFrom: { secretKeyRef: { name: aegis-secrets, key: INTERNAL_SERVICE_TOKEN } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: storage, mountPath: /mnt/cctv_storage }]
+      volumes:
+        - name: storage
+          persistentVolumeClaim: { claimName: cctv-storage }

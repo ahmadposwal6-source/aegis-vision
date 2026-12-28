@@ -1,0 +1,38 @@
+# Template, not part of the kustomization: one worker per camera, and it needs the model weights, which are not in git.
+# Copy it for each camera, fill in <CAMERA_ID> and <FRAMES_FOLDER> (the ingestion service's folder of that camera),
+# and put the weights in a volume claim named cv-weights.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cv-inference-<CAMERA_ID>
+  namespace: aegis-vision
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: cv-inference, camera: <CAMERA_ID> }
+  template:
+    metadata:
+      labels: { app: cv-inference, camera: <CAMERA_ID> }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: cv-inference
+          image: aegis/cv-inference
+          imagePullPolicy: IfNotPresent
+          args: [--spool-dir, <FRAMES_FOLDER>, --camera-id, <CAMERA_ID>, --storage-root, /mnt/cctv_storage]
+          env:
+            - { name: CV_API_BASE_URL, value: http://core-api:8000 }
+            - name: CV_SERVICE_TOKEN
+              valueFrom: { secretKeyRef: { name: aegis-secrets, key: INTERNAL_SERVICE_TOKEN } }
+            - name: CV_DETECTION_INGEST_TOKEN
+              valueFrom: { secretKeyRef: { name: aegis-secrets, key: DETECTION_INGEST_TOKEN } }
+          volumeMounts:
+            - { name: storage, mountPath: /mnt/cctv_storage }
+            - { name: weights, mountPath: /app/weights, readOnly: true }
+      volumes:
+        - name: storage
+          persistentVolumeClaim: { claimName: cctv-storage }
+        - name: weights
+          persistentVolumeClaim: { claimName: cv-weights }
