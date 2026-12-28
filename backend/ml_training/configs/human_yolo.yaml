@@ -1,0 +1,55 @@
+# Person detection — YOLO11 fine-tuned on one class, "person" (CrowdHuman full-body boxes, plus your own CCTV frames),
+# at 640×640. cv_inference serves it from <name>.onnx + <name>.manifest.json (CV_HUMAN_MANIFEST); the pretrained
+# YOLOX-Tiny stays the default and the fallback. Train → evaluate on val (person threshold by F1) → test → export:
+#   python -m training_scripts.train_human_detector prepare --config configs/human_yolo.yaml
+#   python -m training_scripts.train_human_detector train   --config configs/human_yolo.yaml device=0
+#   python -m export.export_to_onnx human --checkpoint experiments/runs/human_yolo11n/weights/best.pt \
+#       --out export/human-yolo11n --name human-yolo11n --version 1.0.0 --imgsz 640
+# The manifest carries the calibrated "score_person" threshold, letterbox 114, RGB, 1/255 and the SHA-256.
+task: human_detection
+name: human_yolo11n
+project: experiments/runs
+seed: 42
+deterministic: true
+model: yolo11n.pt    # small on purpose: the person detector runs on every sampled frame
+imgsz: 640
+epochs: 60
+batch: 64
+workers: 8
+device: 0
+amp: true
+optimizer: AdamW
+lr0: 0.001
+lrf: 0.01
+cos_lr: true
+warmup_epochs: 3
+weight_decay: 0.0005
+patience: 15
+close_mosaic: 10
+augment:
+  hsv_v: 0.5
+  scale: 0.6
+  perspective: 0.0005
+  mosaic: 1.0
+  mixup: 0.1
+eval:
+  score_threshold: auto
+  nms_iou: 0.6
+classes: [person]
+dataset_root: datasets/crowdhuman_yolo
+split_ratios: [0.9, 0.1, 0.0]   # CrowdHuman ships train / val; val is used as the test split
+sources:
+  # CrowdHuman converted to COCO JSON first (datasets/README.md shows the odgt → COCO step)
+  - path: datasets/raw/CrowdHuman/annotations      # instances_train.json, instances_val.json
+    format: coco
+    images_dir: datasets/raw/CrowdHuman/images
+    class_map: {person: person, fbox: person}
+    keep_negatives: true
+    respect_source_splits: true
+  # Your own CCTV frames (YOLO format, class 0 = person). Frames of one video stay in one split (sequence split).
+  # - path: datasets/raw/cctv_persons
+  #   format: yolo
+  #   source_names: [person]
+  #   class_map: {person: person}
+  #   respect_source_splits: false
+  #   sequence_window: 100
