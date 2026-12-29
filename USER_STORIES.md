@@ -5,7 +5,7 @@ The 108 user stories of the product backlog (final report, Sections 3.2.1 to 3.2
 - **Sprint 1 and 2 tasks** are the assignments recorded in the report (Sections 4.4.2 and 4.5.2).
 - **Story owners** are a proposed split: whole epics, following those assignments and each member's model work where possible, balanced by story points. The report does not name an owner per story.
 - An owner is responsible for the story from here on. This is not a record of who wrote the existing code; the Git history is.
-- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code.
+- **Status** is copied from the report (Sprint 2 review, 4 December 2026) and may be behind the code. "Done" means built and tested after that review.
 
 ## Summary
 
@@ -210,7 +210,7 @@ Main code: [`backend/services/alert_notification/src/location_matcher.py`](../ba
 
 | ID | User story | Priority | Points | Status |
 |---|---|---|---|---|
-| NFR-1 | As an Organization Admin, I want all connections to the system to be encrypted, so that footage and account data are protected in transit. | High | 5 | Pending |
+| NFR-1 | As an Organization Admin, I want all connections to the system to be encrypted, so that footage and account data are protected in transit. | High | 5 | Done |
 | NFR-2 | As a Supervisor, I want campus data to be isolated, so that I see only the data of my own campus. | High | 5 | Pending |
 | NFR-4 | As a Supervisor, I want AI results labelled as possible events, so that I do not treat them as confirmed facts. | High | 3 | Pending |
 | NFR-6 | As a Security Guard, I want repeated requests to be handled safely, so that a retry does not create duplicate records. | Medium | 3 | Pending |

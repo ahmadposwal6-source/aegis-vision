@@ -39,7 +39,11 @@ if ! ns get secret aegis-tls >/dev/null 2>&1; then
   bash scripts/make_dev_certificate.sh tls
   ns create secret tls aegis-tls --cert=tls/tls.crt --key=tls/tls.key
 fi
-ns create configmap postgres-init --from-file=docker/postgres/init --dry-run=client -o yaml | k apply -f -
+# Windows line endings would stop these scripts in the container.
+rm -rf .init-lf && mkdir .init-lf
+for f in docker/postgres/init/*; do tr -d '\r' < "$f" > ".init-lf/$(basename "$f")"; done
+ns create configmap postgres-init --from-file=.init-lf --dry-run=client -o yaml | k apply -f -
+rm -rf .init-lf
 k apply -k k8s/overlays/dev
 ns rollout restart deployment core-api web video-ingestion storage-retention >/dev/null  # use the new images
 for d in core-api web video-ingestion storage-retention; do ns rollout status "deployment/$d" --timeout=300s; done

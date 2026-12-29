@@ -39,3 +39,11 @@ TEST_POSTGRES_PLATFORM_USER=cctv_platform TEST_POSTGRES_PLATFORM_PASSWORD=<platf
 
 The vision worker needs trained model files, which are not in the repository, so the script does not start it. See
 `k8s/base/deployments/cv-inference-deploy.yaml`.
+
+## Run with Docker Compose
+
+1. From `backend/`, copy `.env.example` to `.env` and set your own passwords and secrets.
+2. Run `bash scripts/make_dev_certificate.sh tls`. On a server, put your real certificate in `tls/tls.crt` and
+   `tls/tls.key` instead.
+3. Run `docker compose up -d --build`. The addresses are the same as above. Stop the Kubernetes deployment first,
+   because both use ports 80, 443 and 9443.
