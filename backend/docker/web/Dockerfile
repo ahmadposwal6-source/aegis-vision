@@ -3,14 +3,14 @@
 FROM node:22-alpine AS website
 WORKDIR /src
 COPY website/package.json website/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --fetch-retries 10 --fetch-timeout 600000
 COPY website .
 RUN npm run build
 
 FROM node:22-alpine AS super_admin
 WORKDIR /src
 COPY super_admin/package.json super_admin/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --fetch-retries 10 --fetch-timeout 600000
 COPY super_admin .
 RUN npm run build
 

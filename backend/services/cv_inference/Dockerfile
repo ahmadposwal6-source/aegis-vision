@@ -11,7 +11,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN useradd --uid 10001 --no-create-home aegis && install -d -o aegis /mnt/cctv_storage
 WORKDIR /app
 COPY services/cv_inference/requirements*.txt ./
-RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 120 --retries 10 -r ${REQUIREMENTS}
+RUN --mount=type=cache,target=/root/.cache/pip pip install -q pip==25.3 && pip install --timeout 60 --retries 10 --resume-retries 50 -r ${REQUIREMENTS}
 COPY services/cv_inference .
 USER 10001
 ENTRYPOINT ["python", "-m", "src.main"]

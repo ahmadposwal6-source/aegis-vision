@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 WORKDIR /app/services/core_api
 COPY services/ai_rag_and_agent /app/services/ai_rag_and_agent
 COPY services/core_api/requirements.txt .
-RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 120 --retries 10 -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -q pip==25.3 && pip install --timeout 60 --retries 10 --resume-retries 50 -r requirements.txt
 COPY services/core_api .
 USER 10001
 EXPOSE 8000
